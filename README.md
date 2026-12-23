@@ -1,6 +1,8 @@
 # TelegramMDownloader
 
-![Do chat direto para a sua pasta](docs/assets/capa.png)
+**Português** | [English](README.en.md)
+
+![Do chat direto para a sua pasta](assets/capa.png)
 
 Script para o [Telegram Web](https://web.telegram.org/) que baixa fotos, vídeos, GIFs e mensagens de voz, mostra o progresso em um painel com o visual do próprio Telegram e deixa você abrir o que baixou sem sair da conversa.
 
@@ -8,7 +10,7 @@ Script para o [Telegram Web](https://web.telegram.org/) que baixa fotos, vídeos
 
 **[Testar a demonstração no site](https://ofaceoff.github.io/TelegramMDownloader/)**
 
-![Demonstração: abrir uma foto, escolher a pasta, baixar e abrir pelo painel](docs/assets/demo.gif)
+![Demonstração: abrir uma foto, escolher a pasta, baixar e abrir pelo painel](assets/demo.gif)
 
 As imagens são de uma simulação: a conversa e os arquivos são fictícios.
 
@@ -22,7 +24,7 @@ As imagens são de uma simulação: a conversa e os arquivos são fictícios.
 - Tem uma vassoura que limpa a lista sem apagar arquivo nenhum.
 - Fala português e inglês, seguindo o idioma do navegador ou a sua escolha.
 
-![Painel de downloads com vídeo, áudio e foto concluídos](docs/assets/painel.png)
+![Painel de downloads com vídeo, áudio e foto concluídos](assets/painel.png)
 
 ## Instalação
 
@@ -68,32 +70,16 @@ O script não tem servidor, conta nem estatísticas. As requisições que ele fa
 
 ## O site
 
-O site com a demonstração fica em [`docs/`](docs/). É HTML, CSS e JavaScript puros, sem dependências, e também abre direto pelo arquivo `docs/index.html`.
+O site com a demonstração fica na raiz do repositório: [`index.html`](index.html) em português e [`en/index.html`](en/index.html) em inglês, com os arquivos em [`assets/`](assets/). É HTML, CSS e JavaScript puros, sem dependências, e também abre direto pelo arquivo `index.html`.
 
-Para publicar no GitHub Pages: **Settings**, **Pages**, **Deploy from a branch**, branch `main`, pasta `/docs`.
+Tem tema claro e escuro: começa seguindo o sistema e o botão no topo guarda a sua escolha. O idioma é escolhido pelo navegador de quem visita: português abre em português e os outros idiomas abrem em inglês. Os botões PT e EN trocam a qualquer momento, sem tirar você do ponto em que estava, e a escolha fica guardada.
+
+O texto em inglês fica em `en/index.html`, separado do português: ao mudar um, mude o outro.
+
+Para publicar no GitHub Pages: **Settings**, **Pages**, **Deploy from a branch**, branch `main`, pasta `/ (root)`.
 
 ## Créditos
 
-Feito por Face Off. Baseado no [Telegram Media Downloader](https://github.com/Neet-Nestor/Telegram-Media-Downloader), de Nestor Qin, publicado sob GPLv3. As fontes do site são Bricolage Grotesque e Figtree, sob a [SIL Open Font License](docs/assets/fonts-license.txt).
+Feito por Face Off. As fontes do site são Bricolage Grotesque e Figtree, sob a [SIL Open Font License](assets/fonts-license.txt).
 
 Projeto independente, sem ligação com o Telegram. Baixe apenas o que você tem direito de guardar.
-
-<details>
-<summary><strong>English</strong></summary>
-
-A userscript for Telegram Web that downloads photos, videos, GIFs and voice messages, shows progress in a Telegram-style panel and lets you open the saved files without leaving the chat.
-
-**Install**
-
-1. Install [Tampermonkey](https://www.tampermonkey.net/).
-2. On Chrome, Edge and Brave, turn on **Allow User Scripts** in the Tampermonkey extension details, or **Developer mode** if that option is missing.
-3. Open the [install link](https://raw.githubusercontent.com/OFaceOff/TelegramMDownloader/main/telegrammdownloader.user.js) and click **Install**.
-4. Open or reload [Telegram Web](https://web.telegram.org/).
-
-**Browsers.** Choosing a folder and playing files from the panel needs Chrome or Edge. Brave needs the File System Access API flag. On Firefox files go to the browser's Downloads folder.
-
-**Privacy.** No server, account or analytics. The script only requests the media you ask it to download.
-
-Based on [Telegram Media Downloader](https://github.com/Neet-Nestor/Telegram-Media-Downloader) by Nestor Qin, released under GPLv3. Not affiliated with Telegram. Only download what you have the right to keep.
-
-</details>
