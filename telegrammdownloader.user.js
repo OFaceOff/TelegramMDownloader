@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TelegramMDownloader
 // @namespace    https://github.com/OFaceOff/TelegramMDownloader
-// @version      2.0.5
+// @version      2.0.6
 // @description  Baixe imagens, GIFs, vídeos e mensagens de voz no Telegram Web
 // @description:pt-BR  Baixe imagens, GIFs, vídeos e mensagens de voz no Telegram Web
 // @description:en  Download images, GIFs, videos and voice messages on Telegram Web
@@ -27,9 +27,9 @@
       language: "Idioma", automatic: "Auto", progressOf: "{done} de {total}", photoName: "foto", voiceName: "voz",
       settings: "Ajustes", clearDone: "Limpar da lista o que já foi baixado", openFile: "Abrir {name}",
       clickToOpen: "Clique para abrir", showFolder: "Abrir a pasta", close: "Fechar",
-      folderLabel: "Pasta: {name}", folderNone: "Nenhuma pasta escolhida", folderPick: "Escolher", folderChange: "Trocar",
-      choosingFolder: "Escolha a pasta de downloads", missingFile: "Arquivo não encontrado. Foi movido ou apagado?",
-      missingFolder: "A pasta escolhida não existe mais. Tente de novo para escolher outra.",
+      folderNone: "Salvando em Downloads", folderPick: "Escolher pasta", folderChange: "Trocar",
+      folderReset: "Usar Downloads", folderSkipped: "Sem acesso à pasta: foi para Downloads", missingFile: "Arquivo não encontrado. Foi movido ou apagado?",
+      missingFolder: "A pasta escolhida não existe mais. Tente de novo para baixar em Downloads.",
       noAccess: "Sem permissão para acessar o arquivo",
       preparing: "Preparando", queued: "Na fila", downloading: "Baixando", saving: "Salvando",
       completed: "Concluído", handedOff: "Enviado ao navegador", failed: "Falhou", cancelled: "Cancelado",
@@ -52,9 +52,9 @@
       language: "Language", automatic: "Auto", progressOf: "{done} of {total}", photoName: "photo", voiceName: "voice",
       settings: "Settings", clearDone: "Clear finished downloads from the list", openFile: "Open {name}",
       clickToOpen: "Click to open", showFolder: "Open folder", close: "Close",
-      folderLabel: "Folder: {name}", folderNone: "No folder chosen", folderPick: "Choose", folderChange: "Change",
-      choosingFolder: "Choose the download folder", missingFile: "File not found. Was it moved or deleted?",
-      missingFolder: "The chosen folder no longer exists. Retry to choose another one.",
+      folderNone: "Saving to Downloads", folderPick: "Choose folder", folderChange: "Change",
+      folderReset: "Use Downloads", folderSkipped: "No folder access: sent to Downloads", missingFile: "File not found. Was it moved or deleted?",
+      missingFolder: "The chosen folder no longer exists. Retry to download to Downloads.",
       noAccess: "No permission to access the file",
       preparing: "Preparing", queued: "Queued", downloading: "Downloading", saving: "Saving",
       completed: "Completed", handedOff: "Sent to browser", failed: "Failed", cancelled: "Cancelled",
@@ -338,14 +338,10 @@
   const pageWindow = typeof unsafeWindow === "undefined" ? window : unsafeWindow;
   const isTopPage = () => pageWindow.self === pageWindow.top;
   const canUseFolder = () => typeof pageWindow.showDirectoryPicker === "function" && isTopPage();
+  const canRevealFile = () => typeof pageWindow.showOpenFilePicker === "function" && isTopPage();
   let saveFolder = null;
   let folderRequest = null;
   let fileQueue = Promise.resolve();
-  let folderOff = false;
-  const setFolderOff = (off) => {
-    folderOff = off;
-    refreshFolderRow();
-  };
   const folderStore = (mode, action) => new Promise((resolve, reject) => {
     const open = indexedDB.open("telegrammdownloader", 1);
     open.onupgradeneeded = () => open.result.createObjectStore("handles");
@@ -369,7 +365,7 @@
     folderRequest ||= pageWindow.showDirectoryPicker({ mode: "readwrite", startIn: saveFolder || "downloads" })
       .then((handle) => {
         saveFolder = handle;
-        setFolderOff(false);
+        refreshFolderRow();
         folderStore("readwrite", (store) => store.put(handle, "folder")).catch(() => {});
       })
       .finally(() => { folderRequest = null; });
@@ -377,18 +373,13 @@
   };
   const useFolder = async () => {
     await folderReady;
-    if (!saveFolder) {
-      try {
-        await pickFolder();
-      } catch (error) {
-        if (error.name === "AbortError") setFolderOff(true);
-        throw error;
-      }
-    }
+    const folder = saveFolder;
+    if (!folder) return null;
     const options = { mode: "readwrite" };
-    const granted = await saveFolder.queryPermission(options) === "granted" ||
-      await saveFolder.requestPermission(options) === "granted";
-    return granted ? { folder: saveFolder } : {};
+    const granted = await folder.queryPermission(options) === "granted" ||
+      await folder.requestPermission(options) === "granted";
+    if (!granted) throw new Error("folder");
+    return folder;
   };
   const findFreeName = async (folder, fileName) => {
     const dot = fileName.lastIndexOf(".");
@@ -541,17 +532,18 @@
     ring.setAttribute("aria-valuetext", label);
     ring.querySelector("circle").style.strokeDashoffset =
       RING_LENGTH * (1 - (spinning ? 0.28 : Math.max((percent ?? 0) / 100, 0.02)));
-    const openable = task.state === "completed" && Boolean(task.file);
+    const saved = ["completed", "handedOff"].includes(task.state);
+    const openable = saved && Boolean(task.file || task.blob);
     row.classList.toggle("tmd-openable", openable);
     row.dataset.kind = task.kind;
     row.tabIndex = openable ? 0 : -1;
     const reveal = row.querySelector(".tmd-reveal");
-    reveal.hidden = !openable;
+    reveal.hidden = !saved || !canRevealFile();
     reveal.title = t("showFolder");
     reveal.setAttribute("aria-label", t("showFolder"));
     let text = label;
-    if (task.hint || task.notice) {
-      text = t(task.hint || task.notice);
+    if (task.notice) {
+      text = t(task.notice);
     } else if (task.error) {
       text = formatDownloadError(task.error);
     } else if (task.state === "downloading" && task.received) {
@@ -560,8 +552,9 @@
         ? t("progressOf", { done: formatBytes(task.received), total: formatBytes(task.total) })
         : formatBytes(task.received);
       text = `${amount} · ${t("rate", { speed: formatBytes(speed) })}`;
-    } else if (["completed", "handedOff"].includes(task.state)) {
-      text = `${formatBytes(task.received)} · ${openable ? t("clickToOpen") : label}`;
+    } else if (saved) {
+      const detail = task.folderSkipped ? t("folderSkipped") : openable ? t("clickToOpen") : label;
+      text = `${formatBytes(task.received)} · ${detail}`;
     }
     row.querySelector(".tmd-meta").textContent = text;
     const retryable = ["failed", "cancelled"].includes(task.state);
@@ -582,7 +575,6 @@
   const finishTask = (task, state, error) => {
     if (task.finished) return;
     task.finished = true;
-    task.hint = "";
     clearTimeout(task.progressTimer);
     task.state = state;
     task.error = error;
@@ -593,16 +585,28 @@
     updateTaskPanel();
     task.resolve({ state, fileName: task.fileName, received: task.received });
   };
+  const MAX_PREVIEW_BYTES = 512 * 1024 * 1024;
+  const keepForPreview = (task, blob) => {
+    task.blob = blob;
+    let kept = 0;
+    for (const other of [...downloadTasks.values()].reverse()) {
+      if (!other.blob) continue;
+      if (kept + other.blob.size <= MAX_PREVIEW_BYTES) {
+        kept += other.blob.size;
+      } else {
+        other.blob = null;
+        renderTask(other);
+      }
+    }
+  };
   const runTask = async (task) => {
     const parts = [];
     let writable;
     let createdHere = false;
     const openWritable = async (mime) => {
-      if (task.folder) {
-        task.file = await createUniqueFile(task.folder, getDownloadFileName(task.url, mime, task.kind, task.suggestedName));
-        createdHere = true;
-        task.fileName = task.file.name;
-      }
+      task.file = await createUniqueFile(task.folder, getDownloadFileName(task.url, mime, task.kind, task.suggestedName));
+      createdHere = true;
+      task.fileName = task.file.name;
       writable = await task.file.createWritable();
     };
     const checkCancelled = () => {
@@ -612,8 +616,6 @@
       checkCancelled();
       task.state = "preparing";
       renderTask(task);
-      if (task.file) await openWritable();
-      checkCancelled();
       task.state = "downloading";
       task.startedAt = performance.now();
       renderTask(task);
@@ -623,7 +625,7 @@
       do {
         const part = await fetchMediaPart(task.url, offset, total, task.kind, {
           signal: task.controller.signal,
-          write: task.folder || writable ? async (chunk, type) => {
+          write: task.folder ? async (chunk, type) => {
             if (!writable) await openWritable(type);
             await writable.write(chunk);
           } : undefined,
@@ -654,7 +656,11 @@
       task.state = "saving";
       renderTask(task);
       if (writable) await writable.close();
-      else saveMediaBlob(new Blob(parts, { type: mime }), task.fileName);
+      else {
+        const blob = new Blob(parts, { type: mime });
+        saveMediaBlob(blob, task.fileName);
+        keepForPreview(task, blob);
+      }
       finishTask(task, writable ? "completed" : "handedOff");
     } catch (error) {
       if (writable) {
@@ -719,33 +725,18 @@
     downloadTasks.set(task.id, task);
     activeDownloads.set(key, task);
     showTask(task);
-    const enqueue = (target = {}) => {
+    const enqueue = (folder) => {
       if (task.finished) return;
-      task.hint = "";
-      task.folder = target.folder || null;
-      task.file = target.file || null;
+      task.folder = folder;
       task.state = "queued";
       renderTask(task);
       downloadQueue.push(task);
       pumpDownloads();
     };
-    const fail = (error) => {
-      task.hint = "";
-      if (error.name === "AbortError") finishTask(task, "cancelled");
-      else finishTask(task, "failed", error);
-    };
-    try {
-      if (canUseFolder() && !folderOff) {
-        if (!saveFolder) task.hint = "choosingFolder";
-        renderTask(task);
-        useFolder().then(enqueue, fail);
-      } else if (kind !== "image" && typeof pageWindow.showSaveFilePicker === "function" && isTopPage()) {
-        Promise.resolve(pageWindow.showSaveFilePicker({ suggestedName: task.fileName }))
-          .then((file) => enqueue({ file }), fail);
-      } else enqueue();
-    } catch (error) {
-      fail(error);
-    }
+    (canUseFolder() ? useFolder() : Promise.resolve(null)).then(enqueue, () => {
+      task.folderSkipped = true;
+      enqueue(null);
+    });
     return task.promise;
   };
   const tmdDownloadVideo = (url) => downloadMedia(url, "video");
@@ -1202,7 +1193,7 @@
     <div id="tmd-body" class="tmd-body"><div class="tmd-clip">
       <div id="tmd-settings" class="tmd-settings" inert><div class="tmd-clip">
         <div class="tmd-segments" role="group"></div>
-        <div class="tmd-folder">${icon("folder")}<span class="tmd-folder-name"></span><button type="button" class="tmd-folder-pick"></button></div>
+        <div class="tmd-folder">${icon("folder")}<span class="tmd-folder-name"></span><button type="button" class="tmd-folder-reset" hidden></button><button type="button" class="tmd-folder-pick"></button></div>
       </div></div>
       <div class="tmd-list"></div>
     </div></div>`;
@@ -1218,14 +1209,22 @@
   };
   const refreshFolderRow = () => {
     const row = panel.querySelector(".tmd-folder");
-    const active = Boolean(saveFolder) && !folderOff;
+    const active = Boolean(saveFolder);
     row.hidden = !canUseFolder();
-    row.querySelector(".tmd-folder-name").textContent =
-      active ? t("folderLabel", { name: saveFolder.name }) : t("folderNone");
+    const name = row.querySelector(".tmd-folder-name");
+    name.textContent = active ? saveFolder.name : t("folderNone");
+    name.title = name.textContent;
     row.querySelector(".tmd-folder-pick").textContent = t(active ? "folderChange" : "folderPick");
+    const reset = row.querySelector(".tmd-folder-reset");
+    reset.hidden = !active;
+    reset.textContent = t("folderReset");
   };
   panel.querySelector(".tmd-folder-pick").onclick = () => {
-    pickFolder().then(refreshFolderRow, () => {});
+    pickFolder().catch(() => {});
+  };
+  panel.querySelector(".tmd-folder-reset").onclick = () => {
+    forgetFolder();
+    panel.querySelector(".tmd-folder-pick").focus({ preventScroll: true });
   };
   let preview = null;
   const closePreview = () => {
@@ -1283,7 +1282,9 @@
   }, true);
   const openFile = async (task) => {
     try {
-      showPreview(await task.file.getFile(), task.kind);
+      const file = task.file ? await task.file.getFile() :
+        new File([task.blob], task.fileName, { type: task.blob.type });
+      showPreview(file, task.kind);
       task.notice = "";
     } catch (error) {
       task.notice = error.name === "NotFoundError" ? "missingFile" : "noAccess";
@@ -1292,7 +1293,7 @@
   };
   const revealFile = async (task) => {
     try {
-      const [picked] = await pageWindow.showOpenFilePicker({ startIn: task.file });
+      const [picked] = await pageWindow.showOpenFilePicker({ startIn: task.file || "downloads" });
       showPreview(await picked.getFile());
     } catch (error) {
       if (error.name !== "AbortError") {
@@ -1422,8 +1423,9 @@
     #tmd-panel .tmd-folder { display: flex; align-items: center; gap: 10px; margin: 0 4px 6px; padding: 4px 4px 4px 12px; border-radius: 19px; background: var(--tmd-hover); }
     #tmd-panel .tmd-folder .tmd-icon { flex: 0 0 auto; width: 18px; height: 18px; color: var(--tmd-muted); }
     #tmd-panel .tmd-folder-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-    #tmd-panel .tmd-folder-pick { height: 30px; padding: 0 12px; border-radius: 15px; font-size: 13px; font-weight: 500; color: var(--tmd-accent); }
-    #tmd-panel .tmd-folder-pick:hover { background: var(--tmd-surface); }
+    #tmd-panel .tmd-folder-pick, #tmd-panel .tmd-folder-reset { flex: 0 0 auto; height: 30px; padding: 0 10px; border-radius: 15px; font-size: 13px; font-weight: 500; color: var(--tmd-accent); }
+    #tmd-panel .tmd-folder-reset { color: var(--tmd-muted); margin-right: -6px; }
+    #tmd-panel .tmd-folder-pick:hover, #tmd-panel .tmd-folder-reset:hover { background: var(--tmd-surface); }
     #tmd-panel .tmd-openable { cursor: pointer; }
     #tmd-panel .tmd-reveal { width: 32px; height: 32px; margin-right: -8px; }
     #tmd-panel .tmd-collapse .tmd-icon { transition: transform .3s var(--tmd-ease); }
