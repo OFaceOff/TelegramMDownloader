@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TelegramMDownloader
 // @namespace    https://github.com/OFaceOff/TelegramMDownloader
-// @version      2.0.4
+// @version      2.0.5
 // @description  Baixe imagens, GIFs, vídeos e mensagens de voz no Telegram Web
 // @description:pt-BR  Baixe imagens, GIFs, vídeos e mensagens de voz no Telegram Web
 // @description:en  Download images, GIFs, videos and voice messages on Telegram Web
@@ -24,7 +24,7 @@
       downloads: "Downloads", mediaDownloads: "Downloads de mídia",
       download: "Baixar", loadingMedia: "Carregando mídia", hide: "Recolher", show: "Expandir",
       dismiss: "Remover download", progress: "Progresso do download", cancel: "Cancelar", retry: "Tentar de novo",
-      language: "Idioma", automatic: "Auto", progressOf: "{done} de {total}", photoName: "foto",
+      language: "Idioma", automatic: "Auto", progressOf: "{done} de {total}", photoName: "foto", voiceName: "voz",
       settings: "Ajustes", clearDone: "Limpar da lista o que já foi baixado", openFile: "Abrir {name}",
       clickToOpen: "Clique para abrir", showFolder: "Abrir a pasta", close: "Fechar",
       folderLabel: "Pasta: {name}", folderNone: "Nenhuma pasta escolhida", folderPick: "Escolher", folderChange: "Trocar",
@@ -49,7 +49,7 @@
       downloads: "Downloads", mediaDownloads: "Media downloads",
       download: "Download", loadingMedia: "Media is loading", hide: "Collapse", show: "Expand",
       dismiss: "Dismiss download", progress: "Download progress", cancel: "Cancel", retry: "Retry",
-      language: "Language", automatic: "Auto", progressOf: "{done} of {total}", photoName: "photo",
+      language: "Language", automatic: "Auto", progressOf: "{done} of {total}", photoName: "photo", voiceName: "voice",
       settings: "Settings", clearDone: "Clear finished downloads from the list", openFile: "Open {name}",
       clickToOpen: "Click to open", showFolder: "Open folder", close: "Close",
       folderLabel: "Folder: {name}", folderNone: "No folder chosen", folderPick: "Choose", folderChange: "Change",
@@ -706,8 +706,8 @@
       if (downloadTasks.size < 20) break;
       if (previous.finished) dismissTask(previous);
     }
-    const suggestedName = suggested || (kind === "audio" ? "" :
-      `${kind === "image" ? t("photoName") : "video"}_${formatStamp(new Date())}`);
+    const baseName = kind === "image" ? t("photoName") : kind === "audio" ? t("voiceName") : "video";
+    const suggestedName = suggested || `${baseName}_${formatStamp(new Date())}`;
     const task = {
       id: Math.random().toString(36).slice(2) + Date.now().toString(36),
       key, url, kind, suggestedName,
@@ -749,12 +749,27 @@
     return task.promise;
   };
   const tmdDownloadVideo = (url) => downloadMedia(url, "video");
-  const tmdDownloadAudio = (url) => downloadMedia(url, "audio");
   const tmdDownloadImage = (url) => downloadMedia(url, "image");
 
   const getMediaSource = (media) =>
     media?.getAttribute("src") ? media.src :
       media?.currentSrc || media?.querySelector("source")?.src;
+
+  const pinnedPlayers = new Map();
+  const isVoiceElement = (element) => element.matches(".is-voice") || Boolean(element.querySelector(".is-voice"));
+  const getAudioElementPeer = (element) => element.closest("[data-peer-id]")?.getAttribute("data-peer-id");
+  const rememberPinnedPlayers = () => {
+    document.querySelectorAll(".bubble audio-element").forEach((element) => {
+      const mid = element.getAttribute("data-mid");
+      const peer = getAudioElementPeer(element);
+      if (!element.audio || !mid || !peer) return;
+      const key = `${peer}:${mid}`;
+      pinnedPlayers.delete(key);
+      if (element.closest(".bubble").classList.contains("no-forwards")) return;
+      pinnedPlayers.set(key, { audio: element.audio, voice: isVoiceElement(element) });
+      if (pinnedPlayers.size > 200) pinnedPlayers.delete(pinnedPlayers.keys().next().value);
+    });
+  };
 
   const getPinnedMedia = () => {
     const pinned = document.querySelector(".pinned-audio");
@@ -763,15 +778,65 @@
     const peer = pinned.getAttribute("data-peer-id");
     const candidates = Array.from(document.querySelectorAll("audio-element")).filter(
       (element) => element.closest(".bubble") && element.getAttribute("data-mid") === mid &&
-        (!peer || element.closest("[data-peer-id]")?.getAttribute("data-peer-id") === peer)
+        (!peer || getAudioElementPeer(element) === peer)
     );
     const element = candidates.length === 1 ? candidates[0] :
       candidates.find((candidate) => candidate.audio && !candidate.audio.paused);
-    const url = getMediaSource(element?.audio);
-    return url ? { url, kind: element.audio.tagName === "AUDIO" ? "audio" : "video" } : null;
+    const player = element?.audio ?
+      { audio: element.audio, voice: isVoiceElement(element) } : pinnedPlayers.get(`${peer}:${mid}`);
+    const url = getMediaSource(player?.audio);
+    if (!url) return null;
+    const kind = player.audio.tagName === "AUDIO" ? "audio" : "video";
+    const name = kind === "audio" && !player.voice ? `audio_${formatStamp(new Date())}` : "";
+    return { url, kind, name };
   };
 
-  const downloadCurrentWebKMedia = () => {
+  const getViewerSlide = (viewer) => {
+    let slides = viewer.querySelectorAll(".media-viewer-movers .media-viewer-mover");
+    if (!slides.length) slides = viewer.querySelectorAll(".media-viewer-movers .media-viewer-aspecter");
+    return slides[slides.length - 1] || null;
+  };
+  const getViewerImage = (slide) => Array.from(slide?.querySelectorAll("img.thumbnail") || []).reduce(
+    (best, image) => !best || image.naturalWidth >= best.naturalWidth ? image : best, null
+  );
+
+  const probeMedia = (url) => fetch(url, { headers: { Range: "bytes=0-0" } }).then((response) => {
+    response.body?.cancel().catch(() => {});
+    return response.ok;
+  }, () => false);
+  const canFetchMedia = async (url) => !/\/hls\//.test(url) && (!url.startsWith("blob:") || await probeMedia(url));
+
+  const holdMenuOpen = () => {
+    const startedAt = performance.now();
+    const release = () => window.removeEventListener("mousemove", guard, true);
+    const guard = (event) => {
+      const menu = document.querySelector(".btn-menu.active");
+      if (!menu) {
+        if (performance.now() - startedAt > 1000) release();
+        else event.stopPropagation();
+        return;
+      }
+      const rect = menu.getBoundingClientRect();
+      const near = event.clientX > rect.left - 40 && event.clientX < rect.right + 40 &&
+        event.clientY > rect.top - 40 && event.clientY < rect.bottom + 40;
+      if (near) release();
+      else event.stopPropagation();
+    };
+    window.addEventListener("mousemove", guard, true);
+  };
+  const openWebKQualityMenu = (button) => {
+    const press = () => {
+      holdMenuOpen();
+      if ("ontouchstart" in pageWindow) {
+        button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      } else button.click();
+    };
+    if (document.fullscreenElement) {
+      document.exitFullscreen().then(() => setTimeout(press, 300), () => {});
+    } else setTimeout(press, 0);
+  };
+
+  const downloadCurrentWebKMedia = async () => {
     const viewer = document.querySelector(".media-viewer-whole");
     if (!viewer) return;
     const buttons = viewer.querySelector(".media-viewer-topbar .media-viewer-buttons");
@@ -784,11 +849,17 @@
       nativeDownload.click();
       return;
     }
-    const media = viewer.querySelector(".media-viewer-movers .media-viewer-aspecter");
-    const videoUrl = getMediaSource(media?.querySelector("video"));
-    const imageUrl = getMediaSource(media?.querySelector("img.thumbnail"));
-    if (videoUrl) tmdDownloadVideo(videoUrl);
-    else if (imageUrl) tmdDownloadImage(imageUrl);
+    const slide = getViewerSlide(viewer);
+    const videoUrl = getMediaSource(slide?.querySelector("video"));
+    if (videoUrl) {
+      const qualityButton = buttons?.querySelector(".quality-download-options-button-menu");
+      if (!qualityButton || viewer.classList.contains("no-forwards") || await canFetchMedia(videoUrl)) {
+        tmdDownloadVideo(videoUrl);
+      } else openWebKQualityMenu(qualityButton);
+      return;
+    }
+    const imageUrl = getMediaSource(getViewerImage(slide));
+    if (imageUrl) tmdDownloadImage(imageUrl);
   };
 
   logger.info("Iniciando");
@@ -822,10 +893,7 @@
     if (!url.startsWith("blob:")) return true;
     if (!readableBlobs.has(url)) {
       readableBlobs.set(url, false);
-      fetch(url, { headers: { Range: "bytes=0-0" } }).then((response) => {
-        readableBlobs.set(url, response.ok);
-        response.body?.cancel().catch(() => {});
-      }, () => {});
+      probeMedia(url).then((readable) => readableBlobs.set(url, readable));
     }
     return readableBlobs.get(url);
   };
@@ -850,14 +918,11 @@
     }
     const button = target.closest(".media-viewer-whole .media-viewer-topbar .media-viewer-buttons button");
     if (!button || button.matches(".tmd-download") || !button.matches(WEB_K_DOWNLOAD_BUTTON_SELECTOR)) return null;
-    const aspecters = button.closest(".media-viewer-whole")
-      .querySelectorAll(".media-viewer-movers .media-viewer-aspecter");
-    const media = aspecters[aspecters.length - 1];
+    const media = getViewerSlide(button.closest(".media-viewer-whole"));
     if (!media) return null;
     const video = media.querySelector("video");
     if (video) return getViewerVideoDownload(video);
-    const images = media.querySelectorAll("img.thumbnail");
-    const url = getMediaSource(images[images.length - 1]);
+    const url = getMediaSource(getViewerImage(media));
     return url && !url.startsWith("data:") ? { url, kind: "image" } : null;
   };
   ["mousedown", "click"].forEach((type) => {
@@ -873,8 +938,75 @@
     }, true);
   });
 
+  let webAPlayer = null;
+  const webAMessages = new Map();
+  const watchWebAPlayback = (onPlay) => {
+    if (typeof exportFunction === "function") return;
+    try {
+      const prototype = pageWindow.HTMLMediaElement.prototype;
+      const play = prototype.play;
+      prototype.play = function (...args) {
+        try {
+          if (this.getAttribute("preload") !== null &&
+              (this.tagName === "AUDIO" || (this.disablePictureInPicture && !this.loop && !this.muted))) {
+            webAPlayer = this;
+            setTimeout(onPlay, 300);
+          }
+        } catch { }
+        return play.apply(this, args);
+      };
+    } catch (error) {
+      logger.error(error);
+    }
+  };
+  const getWebAPlayerToggle = () =>
+    Array.from(document.querySelectorAll("button.toggle-play")).find((button) => !button.closest(".Audio")) || null;
+  const inspectWebAMessage = (toggle, url) => {
+    const label = toggle.getAttribute("aria-label");
+    if (!label || webAPlayer.paused) return;
+    const playing = Array.from(document.querySelectorAll(".Message .Audio button.toggle-play"))
+      .filter((button) => button.getAttribute("aria-label") === label);
+    if (playing.length !== 1) return;
+    const message = playing[0].closest(".Message");
+    if (message.classList.contains("is-protected")) webAMessages.set(url, { allowed: false });
+    else if (!webAMessages.has(url)) {
+      webAMessages.set(url, { allowed: true, voice: Boolean(message.querySelector(".waveform-canvas")) });
+    }
+  };
+  const getWebAAudio = () => {
+    const url = webAPlayer?.tagName === "AUDIO" ? getMediaSource(webAPlayer) : null;
+    const message = url && webAMessages.get(url);
+    if (!message?.allowed) return null;
+    return { url, name: message.voice ? "" : `audio_${formatStamp(new Date())}` };
+  };
+  const refreshWebAPlayer = () => {
+    const toggle = getWebAPlayerToggle();
+    if (!toggle) return;
+    const url = webAPlayer?.tagName === "AUDIO" ? getMediaSource(webAPlayer) : null;
+    if (url) inspectWebAMessage(toggle, url);
+    const player = toggle.parentElement;
+    const existing = player.querySelector(":scope > button.tmd-download");
+    if (!getWebAAudio()) {
+      existing?.remove();
+      return;
+    }
+    if (existing) return;
+    const button = createDownloadButton(
+      "Button smaller translucent round tmd-download",
+      '<i class="icon icon-download" aria-hidden="true"></i>',
+      (event) => {
+        event.stopPropagation();
+        const audio = getWebAAudio();
+        if (audio) downloadMedia(audio.url, "audio", audio.name);
+      }
+    );
+    const close = player.querySelector(":scope > button > .icon-close")?.parentElement;
+    player.insertBefore(button, close || null);
+  };
+
   const refreshWebA = () => {
     checkViewerVideos();
+    refreshWebAPlayer();
     const story = document.getElementById("StoryViewer");
     if (story) {
       const header = story.querySelector(".GrsJNw3y") || story.querySelector(".DropdownMenu")?.parentNode;
@@ -920,6 +1052,7 @@
   const refreshWebK = () => {
     refreshWebKDownloadIcon();
     checkViewerVideos();
+    rememberPinnedPlayers();
 
     const pinnedAudio = document.querySelector(".pinned-audio");
     const pinnedUtils = pinnedAudio?.querySelector(".pinned-container-wrapper-utils");
@@ -934,8 +1067,7 @@
           event.stopPropagation();
           const media = getPinnedMedia();
           if (!media) return;
-          if (media.kind === "audio") tmdDownloadAudio(media.url);
-          else tmdDownloadVideo(media.url);
+          downloadMedia(media.url, media.kind, media.name);
         };
         pinnedUtils.appendChild(button);
       }
@@ -986,13 +1118,11 @@
 
     const mediaContainer = document.querySelector(".media-viewer-whole");
     if (!mediaContainer) return;
-    const mediaAspecter = mediaContainer.querySelector(
-      ".media-viewer-movers .media-viewer-aspecter"
-    );
+    const mediaSlide = getViewerSlide(mediaContainer);
     const mediaButtons = mediaContainer.querySelector(
       ".media-viewer-topbar .media-viewer-buttons"
     );
-    if (!mediaAspecter || !mediaButtons) return;
+    if (!mediaSlide || !mediaButtons) return;
 
     for (const button of getWebKDownloadButtons(mediaButtons)) {
       if (!button.disabled && button.getAttribute("aria-disabled") !== "true") {
@@ -1010,9 +1140,9 @@
       nativeDownloadButtons.length > 0 ||
       mediaButtons.querySelector("button.tmd-download");
 
-    if (mediaAspecter.querySelector(".ckin__player")) {
+    if (mediaSlide.querySelector(".ckin__player")) {
 
-      const controls = mediaAspecter.querySelector(
+      const controls = mediaSlide.querySelector(
         ".default__controls.ckin__controls"
       );
       if (controls && !controls.querySelector(".tmd-download")) {
@@ -1029,7 +1159,7 @@
         brControls?.prepend(downloadButton);
       }
     } else if (
-      mediaAspecter.querySelector("video") &&
+      mediaSlide.querySelector("video") &&
       !hasDownloadButton
     ) {
       const downloadButton = document.createElement("button");
@@ -1041,8 +1171,8 @@
       mediaButtons.prepend(downloadButton);
     } else if (!hasDownloadButton) {
       if (
-        !mediaAspecter.querySelector("img.thumbnail") ||
-        !mediaAspecter.querySelector("img.thumbnail").src
+        !mediaSlide.querySelector("img.thumbnail") ||
+        !mediaSlide.querySelector("img.thumbnail").src
       ) {
         return;
       }
@@ -1366,7 +1496,7 @@
   if (refreshApp) {
     const roots = isWebK
       ? ".media-viewer-whole, #stories-viewer, .pinned-audio, audio-element"
-      : "#MediaViewer, #StoryViewer";
+      : "#MediaViewer, #StoryViewer, button.toggle-play";
     let pending;
     const scheduleRefresh = () => {
       if (pending) return;
@@ -1390,6 +1520,7 @@
     });
     setInterval(() => { if (!document.hidden) refreshApp(); }, REFRESH_DELAY);
     document.addEventListener("visibilitychange", scheduleRefresh);
+    if (isWebA) watchWebAPlayback(scheduleRefresh);
     refreshApp();
   }
 
