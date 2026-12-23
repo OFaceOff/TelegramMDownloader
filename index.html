@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TelegramMDownloader: do chat direto para a sua pasta</title>
-<meta name="description" content="Userscript para o Telegram Web que baixa fotos, vídeos, GIFs e mensagens de voz para uma pasta que você escolhe, com um painel para acompanhar e abrir tudo.">
+<meta name="description" content="Userscript para o Telegram Web que baixa fotos, vídeos, GIFs e mensagens de voz para os Downloads ou para uma pasta que você escolher, com um painel para acompanhar e abrir tudo.">
 <meta name="theme-color" content="#2451e6">
 <meta property="og:type" content="website">
 <meta property="og:title" content="TelegramMDownloader">
@@ -130,8 +130,8 @@
       <ol class="coach" id="coach">
         <li data-t="coach1">Abra a foto ou o vídeo</li>
         <li data-t="coach2">Clique em baixar</li>
-        <li data-t="coach3">Escolha a pasta</li>
-        <li data-t="coach4">Abra pelo painel</li>
+        <li data-t="coach3">Abra pelo painel</li>
+        <li data-t="coach4">Se quiser, escolha uma pasta</li>
       </ol>
     </section>
     <svg class="liquid" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" style="--fill: var(--page)"><path d="M0 60 H1440 V120 H0Z"/></svg>
@@ -144,7 +144,7 @@
         <div class="scene scene-0">
           <div class="drop-files"><i></i><i></i><i></i></div>
           <svg class="big-folder" viewBox="0 0 200 150"><path class="back" d="M10 30a14 14 0 0 1 14-14h50l18 20h84a14 14 0 0 1 14 14v76a14 14 0 0 1-14 14H24a14 14 0 0 1-14-14Z"/><path class="front" d="M10 62h180v64a14 14 0 0 1-14 14H24a14 14 0 0 1-14-14Z"/></svg>
-          <span class="path">Downloads\Telegram</span>
+          <span class="path">Downloads</span>
         </div>
         <div class="scene scene-1">
           <div class="player">
@@ -154,7 +154,7 @@
         </div>
         <div class="scene scene-2">
           <div class="explorer">
-            <div class="explorer-bar">Downloads › Telegram</div>
+            <div class="explorer-bar">Downloads</div>
             <div class="explorer-row"><span class="thumb t-photo"></span><span>foto_2026-12-22.jpg</span><span>284 KB</span></div>
             <div class="explorer-row hit"><span class="thumb t-video"></span><span>rio-hoje-cedo.mp4</span><span>3,1 MB</span></div>
             <div class="explorer-row"><span class="thumb t-audio"></span><span>voz_2026-12-22.ogg</span><span>48 KB</span></div>
@@ -172,16 +172,16 @@
       </div>
       <div class="story-steps">
         <article class="story-step" data-scene="0">
-          <h3 data-t="f1Title">Você escolhe a pasta uma vez</h3>
-          <p data-t="f1Text">No primeiro download o navegador pergunta onde salvar. Depois disso, tudo vai para lá sem abrir janela nenhuma, e nada é sobrescrito: nomes repetidos ganham um número.</p>
+          <h3 data-t="f1Title">Downloads, ou a pasta que você quiser</h3>
+          <p data-t="f1Text">Sem configurar nada, tudo cai em Downloads, como um download comum. Se preferir, escolha uma pasta nos ajustes do painel: os próximos arquivos vão direto para ela, e nomes repetidos ganham um número.</p>
         </article>
         <article class="story-step" data-scene="1">
-          <h3 data-t="f2Title">Toca direto do seu computador</h3>
-          <p data-t="f2Text">Clique em um item concluído para ver a foto ou reproduzir o vídeo e o áudio a partir do arquivo salvo, por cima da conversa.</p>
+          <h3 data-t="f2Title">Abre sem sair da conversa</h3>
+          <p data-t="f2Text">Clique em um item concluído para ver a foto ou reproduzir o vídeo e o áudio por cima da conversa, enquanto a aba estiver aberta.</p>
         </article>
         <article class="story-step" data-scene="2">
           <h3 data-t="f3Title">A pastinha leva até o arquivo</h3>
-          <p data-t="f3Text">O botão ao lado do X abre a janela de arquivos já na pasta onde o item foi salvo. Um site não consegue abrir o Explorador, por isso é a janela “Abrir” do sistema.</p>
+          <p data-t="f3Text">O botão ao lado do X abre a janela de arquivos em Downloads ou na pasta escolhida. Um site não consegue abrir o Explorador, por isso é a janela “Abrir” do sistema.</p>
         </article>
         <article class="story-step" data-scene="3">
           <h3 data-t="f4Title">A vassoura limpa a lista, não os arquivos</h3>
@@ -217,11 +217,11 @@
           <button type="button" class="copy" data-copy="brave://extensions" data-only="brave">brave://extensions</button>
         </div>
         <div data-only="brave">
-          <p data-t="s2Brave">No Brave a escolha de pasta vem desligada. Abra a página abaixo, procure por <b>File System Access API</b>, ative e reinicie o navegador.</p>
+          <p data-t="s2Brave">No Brave a escolha de pasta vem desligada. Se você quiser escolher uma, abra a página abaixo, procure por <b>File System Access API</b>, ative e reinicie o navegador.</p>
           <button type="button" class="copy" data-copy="brave://flags">brave://flags</button>
         </div>
         <div data-only="firefox">
-          <p data-t="s2Firefox">No Firefox não é preciso ativar nada. Só saiba que ele não permite escolher uma pasta: os arquivos vão para os Downloads do navegador, sem a pastinha e sem tocar pelo painel.</p>
+          <p data-t="s2Firefox">No Firefox não é preciso ativar nada. Só saiba que ele não permite escolher uma pasta: os arquivos vão para os Downloads, sem a pastinha.</p>
         </div>
       </li>
       <li>
@@ -239,8 +239,8 @@
         <a class="btn btn-line" href="https://web.telegram.org/" target="_blank" rel="noopener" data-t="s4Button">Abrir web.telegram.org</a>
       </li>
       <li>
-        <h3 data-t="s5Title">Baixe algo e escolha a pasta</h3>
-        <p data-only="chrome edge brave" data-t="s5Text">Crie uma pasta só para isso, como <code>Downloads\Telegram</code>, porque o navegador costuma recusar a pasta Downloads inteira. Se ele perguntar sobre a permissão, escolha permitir em todas as visitas.</p>
+        <h3 data-t="s5Title">Baixe algo</h3>
+        <p data-only="chrome edge brave" data-t="s5Text">Abra uma foto ou um vídeo e clique em baixar: o arquivo vai para Downloads. Se o navegador perguntar se o site pode baixar vários arquivos, permita. Para usar outra pasta, abra os ajustes do painel e clique em Escolher pasta.</p>
         <p data-only="firefox" data-t="s5Firefox">Abra uma foto ou um vídeo e clique em baixar. O painel mostra o progresso e o arquivo vai para os Downloads do Firefox.</p>
       </li>
     </ol>
@@ -257,6 +257,10 @@
       <details>
         <summary data-t="q2">Meus arquivos passam por algum servidor?</summary>
         <p data-t="a2">Não. O script roda dentro do seu navegador e grava direto no seu computador. Quem consulta o GitHub é o Tampermonkey, para saber se existe versão nova.</p>
+      </details>
+      <details>
+        <summary data-t="q8">Onde os arquivos são salvos?</summary>
+        <p data-t="a8">Por padrão, na pasta Downloads, como qualquer download. Nos ajustes do painel você pode escolher outra pasta. O navegador não aceita Downloads nem a Área de Trabalho inteiros, só pastas dentro deles, como <code>Downloads\Telegram</code>. Para voltar ao padrão, clique em Usar Downloads.</p>
       </details>
       <details>
         <summary data-t="q3">Um vídeo abriu um menu de qualidade. É normal?</summary>

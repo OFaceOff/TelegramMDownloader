@@ -14,8 +14,8 @@
       openPhoto: "Abrir a foto", openVideo: "Abrir o vídeo", playVoice: "Tocar a mensagem de voz", download: "Baixar", close: "Fechar",
       downloads: "Downloads", hide: "Recolher", show: "Expandir", dismiss: "Remover download", cancel: "Cancelar", retry: "Tentar de novo",
       settings: "Ajustes", clearDone: "Limpar da lista o que já foi baixado", auto: "Auto", progressOf: "{done} de {total}",
-      clickToOpen: "Clique para abrir", showFolder: "Abrir a pasta", folderLabel: "Pasta: {name}", folderNone: "Nenhuma pasta escolhida",
-      folderPick: "Escolher", folderChange: "Trocar", choosingFolder: "Escolha a pasta de downloads", preparing: "Preparando",
+      clickToOpen: "Clique para abrir", showFolder: "Abrir a pasta", folderNone: "Salvando em Downloads",
+      folderPick: "Escolher pasta", folderChange: "Trocar", folderReset: "Usar Downloads", preparing: "Preparando",
       completed: "Concluído", handedOff: "Enviado ao navegador", cancelled: "Cancelado", openFile: "Abrir {name}",
       play: "Reproduzir", pause: "Pausar", photoName: "foto", voiceName: "voz",
       pickerTitle: "Escolha a pasta de downloads", pickerSelect: "Selecionar pasta", pickerCancel: "Cancelar",
@@ -28,8 +28,8 @@
       openPhoto: "Open the photo", openVideo: "Open the video", playVoice: "Play the voice message", download: "Download", close: "Close",
       downloads: "Downloads", hide: "Collapse", show: "Expand", dismiss: "Dismiss download", cancel: "Cancel", retry: "Retry",
       settings: "Settings", clearDone: "Clear finished downloads from the list", auto: "Auto", progressOf: "{done} of {total}",
-      clickToOpen: "Click to open", showFolder: "Open folder", folderLabel: "Folder: {name}", folderNone: "No folder chosen",
-      folderPick: "Choose", folderChange: "Change", choosingFolder: "Choose the download folder", preparing: "Preparing",
+      clickToOpen: "Click to open", showFolder: "Open folder", folderNone: "Saving to Downloads",
+      folderPick: "Choose folder", folderChange: "Change", folderReset: "Use Downloads", preparing: "Preparing",
       completed: "Completed", handedOff: "Sent to browser", cancelled: "Cancelled", openFile: "Open {name}",
       play: "Play", pause: "Pause", photoName: "photo", voiceName: "voice",
       pickerTitle: "Choose the download folder", pickerSelect: "Select folder", pickerCancel: "Cancel",
@@ -240,7 +240,7 @@
   };
 
   const state = {
-    folder: false, folderOff: false, files: [], tasks: [], nextId: 1,
+    folder: false, files: [], tasks: [], nextId: 1,
     collapsed: false, settings: false, panelLanguage: "auto",
   };
   let viewing = "";
@@ -275,7 +275,7 @@
           <button type="button" data-panel="pt">Português</button>
           <button type="button" data-panel="en">English</button>
         </div>
-        <div class="tmd-folder">${icon("folder")}<span class="tmd-folder-name"></span><button type="button" class="tmd-folder-pick"></button></div>
+        <div class="tmd-folder">${icon("folder")}<span class="tmd-folder-name"></span><button type="button" class="tmd-folder-reset" hidden></button><button type="button" class="tmd-folder-pick"></button></div>
       </div></div>
       <div class="tmd-list"></div>
     </div></div>`;
@@ -297,9 +297,7 @@
     $(".tmd-name", row).textContent = task.name;
     let text = say(task.state === "downloading" ? "progressOf" : task.state,
       { done: bytes(task.size * task.progress), total: bytes(task.size) });
-    if (task.hint) text = say(task.hint);
-    else if (task.state === "completed") text = `${bytes(task.size)} · ${say("clickToOpen")}`;
-    else if (task.state === "handedOff") text = `${bytes(task.size)} · ${say("handedOff")}`;
+    if (task.state === "completed") text = `${bytes(task.size)} · ${say("clickToOpen")}`;
     $(".tmd-meta", row).textContent = text;
     const action = $(".tmd-action", row);
     action.disabled = task.finished && !openable && !retryable;
@@ -332,9 +330,13 @@
     collapse.setAttribute("aria-expanded", String(!state.collapsed));
     $$("[data-panel]", panel).forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.panel === state.panelLanguage)));
     $('[data-panel="auto"]', panel).textContent = say("auto");
-    const folderOn = state.folder && !state.folderOff;
-    $(".tmd-folder-name", panel).textContent = folderOn ? say("folderLabel", { name: "Telegram" }) : say("folderNone");
-    $(".tmd-folder-pick", panel).textContent = say(folderOn ? "folderChange" : "folderPick");
+    const folderName = $(".tmd-folder-name", panel);
+    folderName.textContent = state.folder ? "Telegram" : say("folderNone");
+    folderName.title = folderName.textContent;
+    $(".tmd-folder-pick", panel).textContent = say(state.folder ? "folderChange" : "folderPick");
+    const reset = $(".tmd-folder-reset", panel);
+    reset.hidden = !state.folder;
+    reset.textContent = say("folderReset");
     state.tasks.forEach(renderRow);
     makeRoom();
   };
@@ -346,7 +348,6 @@
   const finish = (task, result) => {
     task.finished = true;
     task.state = result;
-    task.hint = "";
     if (result !== "cancelled") task.progress = 1;
     renderPanel();
   };
@@ -449,10 +450,10 @@
     };
     requestAnimationFrame(frame);
   });
-  const uniqueName = (name) => {
+  const uniqueName = (name, folder) => {
     const dot = name.lastIndexOf(".");
     let candidate = name;
-    for (let i = 1; state.files.some((file) => file.name === candidate); i++) {
+    for (let i = 1; state.files.some((file) => file.folder === folder && file.name === candidate); i++) {
       candidate = `${name.slice(0, dot)} (${i})${name.slice(dot)}`;
     }
     return candidate;
@@ -469,7 +470,7 @@
     closeSheet();
     if (chosen) {
       state.folder = true;
-      state.folderOff = false;
+      if (coachStep === 4) setStep(5);
     }
     resolve(chosen);
     renderPanel();
@@ -498,18 +499,19 @@
     return promise;
   };
   const showFolder = (task) => {
-    let selected = state.files.find((file) => file.name === task.name) || state.files[0];
+    const files = state.files.filter((file) => file.folder === task.folder);
+    let selected = files.find((file) => file.name === task.name) || files[0];
     sheet.innerHTML = `
       <div class="picker" role="dialog" aria-modal="true" aria-label="${say("explorerTitle")}">
         <header>${say("explorerTitle")}</header>
-        <p class="where">Downloads › Telegram</p>
+        <p class="where">${task.folder ? "Downloads › Telegram" : "Downloads"}</p>
         <div class="files"></div>
         <footer><button type="button" data-answer="no">${say("pickerCancel")}</button><button type="button" class="main" data-answer="yes">${say("explorerOpen")}</button></footer>
       </div>`;
     sheet.hidden = false;
     const grid = $(".files", sheet);
-    if (!state.files.length) grid.innerHTML = `<p class="empty">${say("explorerEmpty")}</p>`;
-    state.files.forEach((file) => {
+    if (!files.length) grid.innerHTML = `<p class="empty">${say("explorerEmpty")}</p>`;
+    files.forEach((file) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "file";
@@ -542,36 +544,20 @@
     const origin = source && source.getClientRects().length ? local(source) : { x: 0, y: 0, w: 0, h: 0 };
     const task = {
       id: state.nextId++, key, source, kind: media.kind, size: media.size, name: media.name(),
-      progress: 0, state: "preparing", hint: "", finished: false,
+      progress: 0, state: "preparing", folder: state.folder, finished: false,
     };
     state.tasks.push(task);
     addRow(task);
     renderPanel();
-    if (!state.folder && !state.folderOff) {
-      task.hint = "choosingFolder";
-      setStep(3);
-      renderPanel();
-      const chosen = await chooseFolder();
-      if (task.finished) return;
-      task.hint = "";
-      if (!chosen) {
-        state.folderOff = true;
-        finish(task, "cancelled");
-        return;
-      }
-      renderPanel();
-    }
     await fly(origin, task);
     if (task.finished) return;
     task.state = "downloading";
     await progress(task);
     if (task.finished) return;
-    if (state.folder && !state.folderOff) {
-      task.name = uniqueName(task.name);
-      state.files.push({ name: task.name, key });
-      finish(task, "completed");
-      setStep(4);
-    } else finish(task, "handedOff");
+    task.name = uniqueName(task.name, task.folder);
+    state.files.push({ name: task.name, key, folder: task.folder });
+    finish(task, "completed");
+    if (coachStep < 3) setStep(3);
   };
 
   const openViewer = (key) => {
@@ -620,7 +606,7 @@
     }
     paint(canvas, task.kind, { light: true });
     close.focus({ preventScroll: true });
-    setStep(5);
+    if (coachStep < 4) setStep(4);
   };
   preview.onclick = (event) => {
     if (event.target === preview || event.target.classList.contains("preview-stage")) closePreview();
@@ -668,6 +654,11 @@
     };
   });
   $(".tmd-folder-pick", panel).onclick = () => chooseFolder();
+  $(".tmd-folder-reset", panel).onclick = () => {
+    state.folder = false;
+    renderPanel();
+    $(".tmd-folder-pick", panel).focus({ preventScroll: true });
+  };
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
@@ -707,14 +698,7 @@
     await pause(600);
     if (current !== run || !await reach($("#viewer-download"))) return;
     download("photo", viewerCanvas);
-    await pause(700);
-    if (current !== run) return;
-    const confirm = $('[data-answer="yes"]', sheet);
-    if (confirm) {
-      if (!await reach(confirm)) return;
-      confirm.click();
-    }
-    await pause(400);
+    await pause(1900);
     if (current !== run || !await reach($("#viewer-close"))) return;
     closeViewer();
     await pause(2400);
@@ -739,7 +723,7 @@
       task.finished = true;
       task.row.remove();
     });
-    Object.assign(state, { folder: false, folderOff: false, files: [], tasks: [], collapsed: false, settings: false, panelLanguage: "auto" });
+    Object.assign(state, { folder: false, files: [], tasks: [], collapsed: false, settings: false, panelLanguage: "auto" });
     $$(".flyer", app).forEach((element) => element.remove());
     renderPanel();
     setStep(1);

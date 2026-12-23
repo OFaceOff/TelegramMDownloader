@@ -36,8 +36,9 @@ transition: width .3s var(--tmd-ease), opacity .2s, transform .2s var(--tmd-ease
 .tmd-panel .tmd-folder { display: flex; align-items: center; gap: 10px; margin: 0 4px 6px; padding: 4px 4px 4px 12px; border-radius: 19px; background: var(--tmd-hover); }
 .tmd-panel .tmd-folder .tmd-icon { flex: 0 0 auto; width: 18px; height: 18px; color: var(--tmd-muted); }
 .tmd-panel .tmd-folder-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-.tmd-panel .tmd-folder-pick { height: 30px; padding: 0 12px; border-radius: 15px; font-size: 13px; font-weight: 500; color: var(--tmd-accent); }
-.tmd-panel .tmd-folder-pick:hover { background: var(--tmd-surface); }
+.tmd-panel .tmd-folder-pick, .tmd-panel .tmd-folder-reset { flex: 0 0 auto; height: 30px; padding: 0 10px; border-radius: 15px; font-size: 13px; font-weight: 500; color: var(--tmd-accent); }
+.tmd-panel .tmd-folder-reset { color: var(--tmd-muted); margin-right: -6px; }
+.tmd-panel .tmd-folder-pick:hover, .tmd-panel .tmd-folder-reset:hover { background: var(--tmd-surface); }
 .tmd-panel .tmd-openable { cursor: pointer; }
 .tmd-panel .tmd-reveal { width: 32px; height: 32px; margin-right: -8px; }
 .tmd-panel .tmd-collapse .tmd-icon { transition: transform .3s var(--tmd-ease); }
