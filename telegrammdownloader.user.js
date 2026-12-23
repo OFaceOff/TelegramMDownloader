@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TelegramMDownloader
 // @namespace    https://github.com/OFaceOff/TelegramMDownloader
-// @version      2.0.7
+// @version      2.0.8
 // @description  Baixe imagens, GIFs, vídeos e mensagens de voz no Telegram Web
 // @description:pt-BR  Baixe imagens, GIFs, vídeos e mensagens de voz no Telegram Web
 // @description:en  Download images, GIFs, videos and voice messages on Telegram Web
@@ -38,6 +38,8 @@
       keepPanelMenuOff: "Painel sempre aberto: desligado", emptyList: "Nenhum download na lista",
       revealShortcut: "Aperte Ctrl+J para ver o arquivo na pasta", revealFolder: "Está na pasta “{name}”",
       revealFailed: "Não abriu. Aperte Ctrl+J para ver o arquivo",
+      updateTitle: "TelegramMDownloader atualizado", updateFrom: "Da versão {from} para a {to}",
+      updateTo: "Agora na versão {to}",
       folderNone: "Salvando em Downloads", folderPick: "Escolher pasta", folderChange: "Trocar",
       folderReset: "Usar Downloads", folderSkipped: "Sem acesso à pasta: foi para Downloads", missingFile: "Arquivo não encontrado. Foi movido ou apagado?",
       missingFolder: "A pasta escolhida não existe mais. Tente de novo para baixar em Downloads.",
@@ -67,6 +69,8 @@
       keepPanelMenuOff: "Always-open panel: off", emptyList: "No downloads in the list",
       revealShortcut: "Press Ctrl+J to see the file in its folder", revealFolder: "It is in the “{name}” folder",
       revealFailed: "It did not open. Press Ctrl+J to see the file",
+      updateTitle: "TelegramMDownloader updated", updateFrom: "From version {from} to {to}",
+      updateTo: "Now on version {to}",
       folderNone: "Saving to Downloads", folderPick: "Choose folder", folderChange: "Change",
       folderReset: "Use Downloads", folderSkipped: "No folder access: sent to Downloads", missingFile: "File not found. Was it moved or deleted?",
       missingFolder: "The chosen folder no longer exists. Retry to download to Downloads.",
@@ -110,6 +114,17 @@
     }
   };
   let keepPanel = readKeepPanel();
+  const VERSION_STORAGE_KEY = "telegrammdownloader-version";
+  const UPDATE_NOTICE_MS = 6000;
+  const scriptVersion = typeof GM_info !== "undefined" ? GM_info.script?.version || "" : "";
+  const readSeenVersion = () => {
+    try {
+      if (typeof GM_getValue === "function") return GM_getValue(VERSION_STORAGE_KEY, "");
+      return localStorage.getItem(VERSION_STORAGE_KEY) || "";
+    } catch {
+      return "";
+    }
+  };
   const resolveLanguage = () => languagePreference !== "auto" ? languagePreference :
     (navigator.languages || [navigator.language]).map(matchLanguage).find(Boolean) || "en";
   let uiLanguage = resolveLanguage();
@@ -380,7 +395,11 @@
       transaction.onabort = () => { database.close(); reject(transaction.error); };
     };
   });
-  const folderReady = new Promise((resolve) => resolve(folderStore("readonly", (store) => store.get("folder"))))
+  const usedBefore = new Promise((resolve) => resolve(indexedDB.databases())).then(
+    (databases) => databases.some((database) => database.name === "telegrammdownloader"),
+    () => false
+  );
+  const folderReady = usedBefore.then(() => folderStore("readonly", (store) => store.get("folder")))
     .then((handle) => { saveFolder = handle || null; }, () => {});
   const forgetFolder = () => {
     saveFolder = null;
@@ -1479,9 +1498,67 @@
     }
   });
   panel.querySelector(".tmd-collapse").onclick = () => setCollapsed(!panel.classList.contains("tmd-collapsed"));
+  const saveSeenVersion = () => {
+    try {
+      if (typeof GM_setValue === "function") GM_setValue(VERSION_STORAGE_KEY, scriptVersion);
+      else localStorage.setItem(VERSION_STORAGE_KEY, scriptVersion);
+    } catch {
+      logger.info("Versão não foi salva");
+    }
+  };
+  const showUpdateNotice = (previous) => {
+    const notice = document.createElement("div");
+    notice.id = "tmd-update";
+    notice.lang = uiLanguage;
+    notice.dir = "ltr";
+    notice.setAttribute("role", "status");
+    notice.innerHTML = `
+      <span class="tmd-update-mark">${icon("check")}</span>
+      <div class="tmd-update-text"><strong></strong><span></span></div>
+      <button type="button" class="tmd-update-close">${icon("close")}</button>
+      <span class="tmd-update-time" aria-hidden="true"></span>`;
+    notice.querySelector("strong").textContent = t("updateTitle");
+    notice.querySelector(".tmd-update-text span").textContent =
+      t(previous ? "updateFrom" : "updateTo", { from: previous, to: scriptVersion });
+    const close = notice.querySelector(".tmd-update-close");
+    close.title = t("close");
+    close.setAttribute("aria-label", t("close"));
+    document.body.appendChild(notice);
+    const timer = notice.querySelector(".tmd-update-time").animate(
+      [{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
+      { duration: UPDATE_NOTICE_MS, fill: "forwards" }
+    );
+    const dismiss = () => {
+      timer.onfinish = null;
+      timer.pause();
+      notice.classList.add("tmd-update-leaving");
+      setTimeout(() => notice.remove(), 220);
+    };
+    timer.onfinish = dismiss;
+    notice.onpointerenter = () => timer.pause();
+    notice.onpointerleave = () => timer.play();
+    close.onclick = (event) => {
+      event.stopPropagation();
+      dismiss();
+    };
+  };
+  const announceUpdate = async () => {
+    if (!scriptVersion || !isTopPage()) return;
+    const existed = await usedBefore;
+    const show = () => {
+      if (document.hidden) return;
+      document.removeEventListener("visibilitychange", show);
+      const previous = readSeenVersion();
+      if (previous === scriptVersion) return;
+      saveSeenVersion();
+      if (previous || existed) showUpdateNotice(previous);
+    };
+    document.addEventListener("visibilitychange", show);
+    show();
+  };
   const style = document.createElement("style");
   style.textContent = `
-    #tmd-panel {
+    #tmd-panel, #tmd-update {
       --tmd-fallback-surface: #ffffff; --tmd-fallback-text: #000000; --tmd-fallback-muted: #707579; --tmd-fallback-accent: #3390ec;
       --tmd-rim: rgba(255, 255, 255, .7);
       --tmd-surface: var(--surface-color, var(--color-background, var(--tmd-fallback-surface)));
@@ -1492,6 +1569,8 @@
       --tmd-success: var(--green-color, var(--color-green, #00c73e));
       --tmd-hover: color-mix(in srgb, var(--tmd-muted) 12%, transparent);
       --tmd-ease: cubic-bezier(.32, .72, 0, 1);
+    }
+    #tmd-panel {
       box-sizing: border-box; position: fixed; z-index: 2147483646;
       right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
       width: min(360px, calc(100vw - 32px)); padding: 6px; overflow: hidden; text-align: start;
@@ -1503,7 +1582,7 @@
       transform-origin: bottom right; animation: tmd-in .35s var(--tmd-ease);
       transition: width .3s var(--tmd-ease), opacity .2s, transform .2s var(--tmd-ease);
     }
-    html.night #tmd-panel, html.theme-dark #tmd-panel {
+    html.night :is(#tmd-panel, #tmd-update), html.theme-dark :is(#tmd-panel, #tmd-update) {
       --tmd-fallback-surface: #212121; --tmd-fallback-text: #ffffff; --tmd-fallback-muted: #aaaaaa; --tmd-fallback-accent: #8774e1;
       --tmd-rim: rgba(255, 255, 255, .1);
     }
@@ -1589,17 +1668,43 @@
     #tmd-preview .tmd-preview-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 16px 16px; }
     #tmd-preview img, #tmd-preview video { width: auto; height: auto; max-width: 100%; max-height: 100%; margin: 0; border-radius: 12px; }
     #tmd-preview audio { width: min(480px, 100%); }
+    #tmd-update {
+      box-sizing: border-box; position: fixed; z-index: 2147483646;
+      top: max(68px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right));
+      display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px);
+      padding: 10px 8px 13px 10px; overflow: hidden; text-align: start;
+      color: var(--tmd-text); background: var(--tmd-surface); border-radius: 18px;
+      box-shadow: inset 0 1px 0 var(--tmd-rim), 0 10px 40px -8px rgba(0, 0, 0, .3), 0 0 0 1px rgba(0, 0, 0, .05);
+      font: 400 14px/1.35 var(--font-regular, "Roboto", -apple-system, "Segoe UI", system-ui, sans-serif);
+      animation: tmd-update-in .35s var(--tmd-ease); transition: opacity .2s, transform .2s var(--tmd-ease);
+    }
+    #tmd-update * { box-sizing: border-box; }
+    #tmd-update.tmd-update-leaving { opacity: 0; transform: translateY(-10px); pointer-events: none; }
+    #tmd-update .tmd-update-mark { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: var(--tmd-success); color: #fff; }
+    #tmd-update .tmd-icon { width: 18px; height: 18px; }
+    #tmd-update .tmd-update-text { display: grid; min-width: 0; }
+    #tmd-update strong { font-size: 14px; font-weight: 500; }
+    #tmd-update .tmd-update-text span { color: var(--tmd-muted); font-size: 13px; }
+    #tmd-update .tmd-update-close { appearance: none; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--tmd-muted); cursor: pointer; }
+    #tmd-update .tmd-update-close:hover { background: var(--tmd-hover); }
+    #tmd-update .tmd-update-close:focus-visible { outline: 2px solid var(--tmd-accent); outline-offset: -2px; }
+    #tmd-update .tmd-update-time { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--tmd-accent); transform-origin: left; }
+    @keyframes tmd-update-in { from { opacity: 0; transform: translateY(-12px); } }
     @keyframes tmd-fade { from { opacity: 0; } }
     @keyframes tmd-in { from { opacity: 0; transform: translateY(20px) scale(.94); } }
     @keyframes tmd-row-in { from { opacity: 0; transform: translateY(10px); } }
     @keyframes tmd-pop { from { transform: scale(.4); } }
     @keyframes tmd-spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
-    @media (prefers-reduced-motion: reduce) { #tmd-panel, #tmd-panel * { animation: none !important; transition: none !important; } }
+    @media (prefers-reduced-motion: reduce) {
+      #tmd-panel, #tmd-panel *, #tmd-update { animation: none !important; transition: none !important; }
+      #tmd-update .tmd-update-time { visibility: hidden; }
+    }
   `;
   document.head.appendChild(style);
   document.body.appendChild(panel);
   refreshLanguage();
   folderReady.then(refreshFolderRow);
+  announceUpdate();
 
   const isWebK = location.hostname === "webk.telegram.org" || location.pathname.startsWith("/k/");
   const isWebA = location.hostname === "webz.telegram.org" || location.pathname.startsWith("/a/");
