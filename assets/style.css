@@ -183,11 +183,12 @@ section[id] { scroll-margin-top: 80px; }
 .sheet { position: absolute; inset: 0; z-index: 35; display: grid; place-items: center; padding: 14px; background: rgba(10, 16, 40, .38); animation: fade .2s; }
 .picker { width: min(440px, 100%); border-radius: 16px; background: #fff; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .5); overflow: hidden; animation: pop .35s var(--ease); }
 @keyframes pop { from { opacity: 0; transform: translateY(18px) scale(.95); } }
-.picker header { padding: 13px 16px 4px; font-weight: 700; font-size: 15px; }
+.picker header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 13px 16px 4px; font-weight: 700; font-size: 15px; }
+.picker header button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; font-size: 20px; line-height: 1; }
 .picker .where { padding: 0 16px 10px; color: #6b7580; font-size: 13px; }
 .picker .files { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; padding: 10px; min-height: 130px; max-height: 250px; overflow-y: auto; border-block: 1px solid #e6e9f0; align-content: start; }
 .picker .file { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; border: 1px solid transparent; border-radius: 10px; background: transparent; font-size: 12px; text-align: center; overflow-wrap: anywhere; line-height: 1.25; }
-.picker .file[aria-pressed="true"] { background: #e3f0ff; border-color: #9cc7f7; }
+.picker .file:is([aria-pressed="true"], [aria-current="true"]) { background: #e3f0ff; border-color: #9cc7f7; }
 .picker .file canvas { width: 78px; height: 50px; border-radius: 6px; }
 .picker .file svg { width: 56px; height: 50px; }
 .picker .empty { grid-column: 1 / -1; align-self: center; color: #6b7580; text-align: center; font-size: 13px; }
@@ -285,6 +286,8 @@ main > .liquid { position: static; margin-block: -1px; background: var(--back); 
 .copy { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1.5px dashed rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .06); font-weight: 600; }
 .copy::after { content: attr(data-hint); font-size: .8rem; font-weight: 500; color: var(--sun); }
 .copy:hover { background: rgba(255, 255, 255, .14); }
+.steps .copy ~ .btn { margin: 8px 0 0 10px; vertical-align: middle; }
+.steps .copy:has(~ .btn) { vertical-align: middle; margin-top: 8px; }
 .steps details { margin-top: 18px; max-width: 58ch; }
 .steps summary { cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .steps details p { margin: 10px 0 0; }
@@ -328,7 +331,7 @@ body, .stage, .features, .faq, .install, .footer, main > .liquid { transition: b
 :root[data-theme="dark"] :is(.viewer, .preview) .icon-btn { color: #fff; }
 :root[data-theme="dark"] .picker { background: #1d2a39; }
 :root[data-theme="dark"] .picker .files { border-color: #2c3c50; }
-:root[data-theme="dark"] .picker .file[aria-pressed="true"] { background: #24476a; border-color: #4a86c0; }
+:root[data-theme="dark"] .picker .file:is([aria-pressed="true"], [aria-current="true"]) { background: #24476a; border-color: #4a86c0; }
 :root[data-theme="dark"] .picker footer button { background: #1d2a39; border-color: #3a4c63; }
 :root[data-theme="dark"] .picker footer button.main { background: #3b8ddd; border-color: #3b8ddd; color: #fff; }
 

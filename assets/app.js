@@ -14,12 +14,13 @@
       openPhoto: "Abrir a foto", openVideo: "Abrir o vídeo", playVoice: "Tocar a mensagem de voz", download: "Baixar", close: "Fechar",
       downloads: "Downloads", hide: "Recolher", show: "Expandir", dismiss: "Remover download", cancel: "Cancelar", retry: "Tentar de novo",
       settings: "Ajustes", clearDone: "Limpar da lista o que já foi baixado", auto: "Auto", progressOf: "{done} de {total}",
-      clickToOpen: "Clique para abrir", showFolder: "Abrir a pasta", folderNone: "Salvando em Downloads",
+      clickToOpen: "Clique para abrir", showFolder: "Mostrar na pasta", folderNone: "Salvando em Downloads",
       folderPick: "Escolher pasta", folderChange: "Trocar", folderReset: "Usar Downloads", preparing: "Preparando",
       completed: "Concluído", handedOff: "Enviado ao navegador", cancelled: "Cancelado", openFile: "Abrir {name}",
       play: "Reproduzir", pause: "Pausar", photoName: "foto", voiceName: "voz",
       pickerTitle: "Escolha a pasta de downloads", pickerSelect: "Selecionar pasta", pickerCancel: "Cancelar",
-      explorerTitle: "Abrir", explorerOpen: "Abrir", explorerEmpty: "Esta pasta está vazia",
+      explorerTitle: "Explorador de Arquivos", explorerEmpty: "Esta pasta está vazia",
+      keepPanel: "Manter painel aberto", emptyList: "Nenhum download na lista",
       copy: "Copiar", copied: "Copiado", copyFail: "Selecione e copie",
     },
     en: {
@@ -28,12 +29,13 @@
       openPhoto: "Open the photo", openVideo: "Open the video", playVoice: "Play the voice message", download: "Download", close: "Close",
       downloads: "Downloads", hide: "Collapse", show: "Expand", dismiss: "Dismiss download", cancel: "Cancel", retry: "Retry",
       settings: "Settings", clearDone: "Clear finished downloads from the list", auto: "Auto", progressOf: "{done} of {total}",
-      clickToOpen: "Click to open", showFolder: "Open folder", folderNone: "Saving to Downloads",
+      clickToOpen: "Click to open", showFolder: "Show in folder", folderNone: "Saving to Downloads",
       folderPick: "Choose folder", folderChange: "Change", folderReset: "Use Downloads", preparing: "Preparing",
       completed: "Completed", handedOff: "Sent to browser", cancelled: "Cancelled", openFile: "Open {name}",
       play: "Play", pause: "Pause", photoName: "photo", voiceName: "voice",
       pickerTitle: "Choose the download folder", pickerSelect: "Select folder", pickerCancel: "Cancel",
-      explorerTitle: "Open", explorerOpen: "Open", explorerEmpty: "This folder is empty",
+      explorerTitle: "File Explorer", explorerEmpty: "This folder is empty",
+      keepPanel: "Keep panel open", emptyList: "No downloads in the list",
       copy: "Copy", copied: "Copied", copyFail: "Select and copy",
     },
   };
@@ -241,7 +243,7 @@
 
   const state = {
     folder: false, files: [], tasks: [], nextId: 1,
-    collapsed: false, settings: false, panelLanguage: "auto",
+    collapsed: false, settings: false, panelLanguage: "auto", keep: false,
   };
   let viewing = "";
   let pendingFolder = null;
@@ -276,8 +278,10 @@
           <button type="button" data-panel="en">English</button>
         </div>
         <div class="tmd-folder">${icon("folder")}<span class="tmd-folder-name"></span><button type="button" class="tmd-folder-reset" hidden></button><button type="button" class="tmd-folder-pick"></button></div>
+        <div class="tmd-option"><span class="tmd-option-name" id="demo-keep-name"></span><button type="button" class="tmd-switch" role="switch" aria-checked="false" aria-labelledby="demo-keep-name"></button></div>
       </div></div>
       <div class="tmd-list"></div>
+      <p class="tmd-empty" hidden></p>
     </div></div>`;
   const list = $(".tmd-list", panel);
 
@@ -309,7 +313,12 @@
     label($(".tmd-dismiss", row), say("dismiss"));
   };
   const renderPanel = () => {
-    panel.hidden = state.tasks.length === 0;
+    panel.hidden = !state.tasks.length && !state.keep && !state.settings;
+    $(".tmd-option-name", panel).textContent = say("keepPanel");
+    $(".tmd-switch", panel).setAttribute("aria-checked", String(state.keep));
+    const empty = $(".tmd-empty", panel);
+    empty.hidden = state.tasks.length > 0;
+    empty.textContent = say("emptyList");
     panel.classList.toggle("tmd-collapsed", state.collapsed);
     $(".tmd-title", panel).textContent = say("downloads");
     const active = state.tasks.filter((task) => !task.finished).length;
@@ -357,6 +366,7 @@
     setTimeout(() => {
       task.row.remove();
       state.tasks = state.tasks.filter((other) => other !== task);
+      if (!state.keep && !state.tasks.length) state.settings = false;
       renderPanel();
     }, reduced ? 0 : 220);
   };
@@ -500,37 +510,27 @@
   };
   const showFolder = (task) => {
     const files = state.files.filter((file) => file.folder === task.folder);
-    let selected = files.find((file) => file.name === task.name) || files[0];
+    const selected = files.find((file) => file.name === task.name) || files[0];
     sheet.innerHTML = `
       <div class="picker" role="dialog" aria-modal="true" aria-label="${say("explorerTitle")}">
-        <header>${say("explorerTitle")}</header>
+        <header>${say("explorerTitle")}<button type="button" data-answer="no" aria-label="${say("close")}">×</button></header>
         <p class="where">${task.folder ? "Downloads › Telegram" : "Downloads"}</p>
         <div class="files"></div>
-        <footer><button type="button" data-answer="no">${say("pickerCancel")}</button><button type="button" class="main" data-answer="yes">${say("explorerOpen")}</button></footer>
       </div>`;
     sheet.hidden = false;
     const grid = $(".files", sheet);
     if (!files.length) grid.innerHTML = `<p class="empty">${say("explorerEmpty")}</p>`;
     files.forEach((file) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "file";
-      button.setAttribute("aria-pressed", String(file === selected));
-      button.innerHTML = "<canvas></canvas><span></span>";
-      $("span", button).textContent = file.name;
-      button.onclick = () => {
-        selected = file;
-        $$(".file", grid).forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
-      };
-      grid.appendChild(button);
-      paint($("canvas", button), MEDIA[file.key].kind, { progress: 1 });
+      const item = document.createElement("div");
+      item.className = "file";
+      item.setAttribute("aria-current", String(file === selected));
+      item.innerHTML = "<canvas></canvas><span></span>";
+      $("span", item).textContent = file.name;
+      grid.appendChild(item);
+      paint($("canvas", item), MEDIA[file.key].kind, { progress: 1 });
     });
     $('[data-answer="no"]', sheet).onclick = closeSheet;
-    $('[data-answer="yes"]', sheet).onclick = () => {
-      closeSheet();
-      if (selected) openPreview({ key: selected.key, kind: MEDIA[selected.key].kind, name: selected.name });
-    };
-    $('[data-answer="yes"]', sheet).focus({ preventScroll: true });
+    $('[data-answer="no"]', sheet).focus({ preventScroll: true });
   };
 
   const download = async (key, source) => {
@@ -653,6 +653,10 @@
       renderPanel();
     };
   });
+  $(".tmd-switch", panel).onclick = () => {
+    state.keep = !state.keep;
+    renderPanel();
+  };
   $(".tmd-folder-pick", panel).onclick = () => chooseFolder();
   $(".tmd-folder-reset", panel).onclick = () => {
     state.folder = false;
@@ -723,7 +727,7 @@
       task.finished = true;
       task.row.remove();
     });
-    Object.assign(state, { folder: false, files: [], tasks: [], collapsed: false, settings: false, panelLanguage: "auto" });
+    Object.assign(state, { folder: false, files: [], tasks: [], collapsed: false, settings: false, panelLanguage: "auto", keep: false });
     $$(".flyer", app).forEach((element) => element.remove());
     renderPanel();
     setStep(1);

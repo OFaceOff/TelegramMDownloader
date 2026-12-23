@@ -180,12 +180,12 @@
           <p data-t="f2Text">Clique em um item concluído para ver a foto ou reproduzir o vídeo e o áudio por cima da conversa, enquanto a aba estiver aberta.</p>
         </article>
         <article class="story-step" data-scene="2">
-          <h3 data-t="f3Title">A pastinha leva até o arquivo</h3>
-          <p data-t="f3Text">O botão ao lado do X abre a janela de arquivos em Downloads ou na pasta escolhida. Um site não consegue abrir o Explorador, por isso é a janela “Abrir” do sistema.</p>
+          <h3 data-t="f3Title">A Pasta leva até o arquivo</h3>
+          <p data-t="f3Text">Com a extensão opcional instalada, o botão ao lado do X abre o Explorador de Arquivos com o item já selecionado. Sem ela, o painel mostra o atalho Ctrl+J, que abre os downloads do navegador.</p>
         </article>
         <article class="story-step" data-scene="3">
           <h3 data-t="f4Title">A vassoura limpa a lista, não os arquivos</h3>
-          <p data-t="f4Text">Tire do painel o que já terminou com um clique. O que foi baixado continua intacto no seu computador.</p>
+          <p data-t="f4Text">Tire do painel o que já terminou com um clique. O que foi baixado continua intacto no seu computador, e nos ajustes você escolhe se o painel continua aberto depois disso.</p>
         </article>
       </div>
     </div>
@@ -221,7 +221,7 @@
           <button type="button" class="copy" data-copy="brave://flags">brave://flags</button>
         </div>
         <div data-only="firefox">
-          <p data-t="s2Firefox">No Firefox não é preciso ativar nada. Só saiba que ele não permite escolher uma pasta: os arquivos vão para os Downloads, sem a pastinha.</p>
+          <p data-t="s2Firefox">No Firefox não é preciso ativar nada. Só saiba que ele não permite escolher uma pasta: os arquivos vão para os Downloads.</p>
         </div>
       </li>
       <li>
@@ -242,6 +242,14 @@
         <h3 data-t="s5Title">Baixe algo</h3>
         <p data-only="chrome edge brave" data-t="s5Text">Abra uma foto ou um vídeo e clique em baixar: o arquivo vai para Downloads. Se o navegador perguntar se o site pode baixar vários arquivos, permita. Para usar outra pasta, abra os ajustes do painel e clique em Escolher pasta.</p>
         <p data-only="firefox" data-t="s5Firefox">Abra uma foto ou um vídeo e clique em baixar. O painel mostra o progresso e o arquivo vai para os Downloads do Firefox.</p>
+      </li>
+      <li data-only="chrome edge brave">
+        <h3 data-t="s6Title">Opcional: abrir a pasta do arquivo</h3>
+        <p data-t="s6Text">Um script sozinho não pode abrir o Explorador de Arquivos. Para isso há uma extensão pequena, que só tem permissão de downloads. Baixe o projeto em ZIP e extraia, abra a página de extensões, ligue o <b>Modo do desenvolvedor</b>, clique em <b>Carregar sem compactação</b>, escolha a pasta <code>extensao</code> e recarregue o Telegram.</p>
+        <button type="button" class="copy" data-copy="chrome://extensions" data-only="chrome">chrome://extensions</button>
+        <button type="button" class="copy" data-copy="edge://extensions" data-only="edge">edge://extensions</button>
+        <button type="button" class="copy" data-copy="brave://extensions" data-only="brave">brave://extensions</button>
+        <a class="btn btn-line" href="https://github.com/OFaceOff/TelegramMDownloader/archive/refs/heads/main.zip" rel="noopener" data-t="s6Button">Baixar o projeto em ZIP</a>
       </li>
     </ol>
   </section>

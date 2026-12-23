@@ -180,12 +180,12 @@
           <p>Click a finished item to see the photo, or play the video or audio right over the conversation, for as long as the tab stays open.</p>
         </article>
         <article class="story-step" data-scene="2">
-          <h3>The little folder takes you to the file</h3>
-          <p>The button next to the X opens a file window in Downloads or in the folder you chose. A website cannot open your file manager, so this is the system “Open” window.</p>
+          <h3>The Folder button takes you to the file</h3>
+          <p>With the optional extension installed, the button next to the X opens your file manager with the item already selected. Without it, the panel shows the Ctrl+J shortcut, which opens the browser downloads.</p>
         </article>
         <article class="story-step" data-scene="3">
           <h3>The broom clears the list, not the files</h3>
-          <p>Remove everything that is finished from the panel with one click. What you downloaded stays untouched on your computer.</p>
+          <p>Remove everything that is finished from the panel with one click. What you downloaded stays untouched on your computer, and in the settings you decide whether the panel stays open after that.</p>
         </article>
       </div>
     </div>
@@ -221,7 +221,7 @@
           <button type="button" class="copy" data-copy="brave://flags">brave://flags</button>
         </div>
         <div data-only="firefox">
-          <p>Nothing to enable in Firefox. Just know that it cannot pick a folder: files go to Downloads, without the little folder.</p>
+          <p>Nothing to enable in Firefox. Just know that it cannot pick a folder: files go to Downloads.</p>
         </div>
       </li>
       <li>
@@ -242,6 +242,14 @@
         <h3>Download something</h3>
         <p data-only="chrome edge brave">Open a photo or a video and click download: the file goes to Downloads. If the browser asks whether the site may download multiple files, allow it. To use another folder, open the panel settings and click Choose folder.</p>
         <p data-only="firefox">Open a photo or a video and click download. The panel shows progress and the file goes to Firefox's Downloads.</p>
+      </li>
+      <li data-only="chrome edge brave">
+        <h3>Optional: open the file's folder</h3>
+        <p>A script on its own cannot open your file manager. A small extension does that, and its only permission is downloads. Download the project as a ZIP and extract it, open the extensions page, turn on <b>Developer mode</b>, click <b>Load unpacked</b>, pick the <code>extensao</code> folder and reload Telegram.</p>
+        <button type="button" class="copy" data-copy="chrome://extensions" data-only="chrome">chrome://extensions</button>
+        <button type="button" class="copy" data-copy="edge://extensions" data-only="edge">edge://extensions</button>
+        <button type="button" class="copy" data-copy="brave://extensions" data-only="brave">brave://extensions</button>
+        <a class="btn btn-line" href="https://github.com/OFaceOff/TelegramMDownloader/archive/refs/heads/main.zip" rel="noopener">Download the project as ZIP</a>
       </li>
     </ol>
   </section>
