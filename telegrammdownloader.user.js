@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TelegramMDownloader
 // @namespace    https://github.com/OFaceOff/TelegramMDownloader
-// @version      2.0.1
+// @version      2.0.3
 // @description  Baixe imagens, GIFs, vídeos e mensagens de voz no Telegram Web
 // @description:pt-BR  Baixe imagens, GIFs, vídeos e mensagens de voz no Telegram Web
 // @description:en  Download images, GIFs, videos and voice messages on Telegram Web
@@ -25,6 +25,12 @@
       download: "Baixar", loadingMedia: "Carregando mídia", hide: "Recolher", show: "Expandir",
       dismiss: "Remover download", progress: "Progresso do download", cancel: "Cancelar", retry: "Tentar de novo",
       language: "Idioma", automatic: "Auto", progressOf: "{done} de {total}", photoName: "foto",
+      settings: "Ajustes", clearDone: "Limpar da lista o que já foi baixado", openFile: "Abrir {name}",
+      clickToOpen: "Clique para abrir", showFolder: "Abrir a pasta", close: "Fechar",
+      folderLabel: "Pasta: {name}", folderNone: "Nenhuma pasta escolhida", folderPick: "Escolher", folderChange: "Trocar",
+      choosingFolder: "Escolha a pasta de downloads", missingFile: "Arquivo não encontrado. Foi movido ou apagado?",
+      missingFolder: "A pasta escolhida não existe mais. Tente de novo para escolher outra.",
+      noAccess: "Sem permissão para acessar o arquivo",
       preparing: "Preparando", queued: "Na fila", downloading: "Baixando", saving: "Salvando",
       completed: "Concluído", handedOff: "Enviado ao navegador", failed: "Falhou", cancelled: "Cancelado",
       rate: "{speed}/s", video: "vídeo", audio: "áudio", image: "imagem", unknownType: "um tipo de arquivo desconhecido",
@@ -44,6 +50,12 @@
       download: "Download", loadingMedia: "Media is loading", hide: "Collapse", show: "Expand",
       dismiss: "Dismiss download", progress: "Download progress", cancel: "Cancel", retry: "Retry",
       language: "Language", automatic: "Auto", progressOf: "{done} of {total}", photoName: "photo",
+      settings: "Settings", clearDone: "Clear finished downloads from the list", openFile: "Open {name}",
+      clickToOpen: "Click to open", showFolder: "Open folder", close: "Close",
+      folderLabel: "Folder: {name}", folderNone: "No folder chosen", folderPick: "Choose", folderChange: "Change",
+      choosingFolder: "Choose the download folder", missingFile: "File not found. Was it moved or deleted?",
+      missingFolder: "The chosen folder no longer exists. Retry to choose another one.",
+      noAccess: "No permission to access the file",
       preparing: "Preparing", queued: "Queued", downloading: "Downloading", saving: "Saving",
       completed: "Completed", handedOff: "Sent to browser", failed: "Failed", cancelled: "Cancelled",
       rate: "{speed}/s", video: "video", audio: "audio", image: "image", unknownType: "an unknown file type",
@@ -233,7 +245,7 @@
           throw downloadError("errorTooLarge");
         }
         clearTimeout(timer);
-        if (options.write) await options.write(value);
+        if (options.write) await options.write(value, mime);
         else chunks.push(value);
         checkAborted();
         resetTimeout();
@@ -297,11 +309,18 @@
       } catch {
       }
     }
-    name = (name || suggested || hashCode(url).toString(36)).replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g, "_");
+    name = (name || suggested || hashCode(url).toString(36)).replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g, "_")
+      .replace(/[. ]+$/, "") || hashCode(url).toString(36);
+    if (name.length > 180) name = name.slice(0, 160) + name.slice(-12);
+    if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name)) name = "_" + name;
     const allowed = extensions[mime?.toLowerCase()] || (mime ? null :
       (kind === "video" ? ["mp4"] : kind === "audio" ? ["ogg"] : ["jpg"]));
     const dot = name.lastIndexOf(".");
-    if (!allowed) return dot > 0 ? name : name + ".bin";
+    const mediaExtensions = new Set([...Object.values(extensions).flat(),
+      "avi", "3gp", "flv", "wmv", "mpg", "mpeg", "flac", "amr", "wma", "tif", "tiff", "ico"]);
+    if (!allowed) {
+      return dot > 0 && mediaExtensions.has(name.slice(dot + 1).toLowerCase()) ? name : name + ".bin";
+    }
     if (dot > 0 && allowed.includes(name.slice(dot + 1).toLowerCase())) return name;
     return (dot > 0 ? name.slice(0, dot) : name) + "." + allowed[0];
   };
@@ -314,6 +333,83 @@
     anchor.click();
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+
+  const pageWindow = typeof unsafeWindow === "undefined" ? window : unsafeWindow;
+  const isTopPage = () => pageWindow.self === pageWindow.top;
+  const canUseFolder = () => typeof pageWindow.showDirectoryPicker === "function" && isTopPage();
+  let saveFolder = null;
+  let folderRequest = null;
+  let fileQueue = Promise.resolve();
+  let folderOff = false;
+  const setFolderOff = (off) => {
+    folderOff = off;
+    refreshFolderRow();
+  };
+  const folderStore = (mode, action) => new Promise((resolve, reject) => {
+    const open = indexedDB.open("telegrammdownloader", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("handles");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const database = open.result;
+      const transaction = database.transaction("handles", mode);
+      const request = action(transaction.objectStore("handles"));
+      transaction.oncomplete = () => { database.close(); resolve(request.result); };
+      transaction.onabort = () => { database.close(); reject(transaction.error); };
+    };
+  });
+  const folderReady = new Promise((resolve) => resolve(folderStore("readonly", (store) => store.get("folder"))))
+    .then((handle) => { saveFolder = handle || null; }, () => {});
+  const forgetFolder = () => {
+    saveFolder = null;
+    folderStore("readwrite", (store) => store.delete("folder")).catch(() => {});
+    refreshFolderRow();
+  };
+  const pickFolder = () => {
+    folderRequest ||= pageWindow.showDirectoryPicker({ mode: "readwrite", startIn: saveFolder || "downloads" })
+      .then((handle) => {
+        saveFolder = handle;
+        setFolderOff(false);
+        folderStore("readwrite", (store) => store.put(handle, "folder")).catch(() => {});
+      })
+      .finally(() => { folderRequest = null; });
+    return folderRequest;
+  };
+  const useFolder = async () => {
+    await folderReady;
+    if (!saveFolder) {
+      try {
+        await pickFolder();
+      } catch (error) {
+        if (error.name === "AbortError") setFolderOff(true);
+        throw error;
+      }
+    }
+    const options = { mode: "readwrite" };
+    const granted = await saveFolder.queryPermission(options) === "granted" ||
+      await saveFolder.requestPermission(options) === "granted";
+    return granted ? { folder: saveFolder } : {};
+  };
+  const findFreeName = async (folder, fileName) => {
+    const dot = fileName.lastIndexOf(".");
+    const base = dot > 0 ? fileName.slice(0, dot) : fileName;
+    const extension = dot > 0 ? fileName.slice(dot) : "";
+    for (let index = 0; index < 10000; index++) {
+      const name = index ? `${base} (${index})${extension}` : fileName;
+      try {
+        await folder.getFileHandle(name);
+      } catch (error) {
+        if (error.name === "NotFoundError") return name;
+        if (error.name !== "TypeMismatchError") throw error;
+      }
+    }
+    throw new Error(fileName);
+  };
+  const createUniqueFile = (folder, fileName) => {
+    const created = fileQueue.then(async () =>
+      folder.getFileHandle(await findFreeName(folder, fileName), { create: true }));
+    fileQueue = created.catch(() => {});
+    return created;
   };
 
   const downloadTasks = new Map();
@@ -330,6 +426,11 @@
   const RING_LENGTH = 2 * Math.PI * 21;
   const ICONS = {
     down: '<path d="M12 5v13M6.5 12.5 12 18l5.5-5.5"/>',
+    play: '<path d="M8.5 6v12l10-6Z" fill="currentColor"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+    folder: '<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+    broom: '<path d="m20 4-7 7M10.5 8.5l5 5M10.5 8.5C9 11 6.5 12.5 3.5 13l7.5 7.5c2.500-1.5 4.500-4 4.500-7M7 16.500l2-2"/>',
+    tune: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>',
     close: '<path d="M7 7l10 10M17 7 7 17"/>',
     check: '<path d="m5 12.5 4.5 4.500L19 7.5"/>',
     retry: '<path d="M18.5 9A7 7 0 1 0 19 13M19 4.500V9h-4.5"/>',
@@ -358,6 +459,7 @@
     panel.classList.toggle("tmd-closing", !panel.hidden && !hasTasks);
     if (!hasTasks) setSettingsOpen(false);
     panel.querySelector(".tmd-title").textContent = t("downloads");
+    panel.querySelector(".tmd-clear").hidden = ![...downloadTasks.values()].some((task) => task.finished);
     const badge = panel.querySelector(".tmd-badge");
     badge.hidden = !activeDownloads.size;
     badge.textContent = integerFormat.format(activeDownloads.size);
@@ -387,17 +489,27 @@
       row.tabIndex = -1;
       row.innerHTML = `
         <div class="tmd-media">
-          <button type="button" class="tmd-action">${icon("down")}${icon("close")}${icon("check")}${icon("retry")}</button>
+          <button type="button" class="tmd-action">${icon("down")}${icon("close")}${icon("check")}${icon("retry")}${icon("play")}${icon("eye")}</button>
           <svg class="tmd-ring" viewBox="0 0 48 48" role="progressbar" aria-valuemin="0" aria-valuemax="100"><circle cx="24" cy="24" r="21"/></svg>
         </div>
         <div class="tmd-info"><p class="tmd-name" dir="auto"></p><p class="tmd-meta"></p></div>
+        <button type="button" class="tmd-round tmd-reveal">${icon("folder")}</button>
         <button type="button" class="tmd-round tmd-dismiss">${icon("close")}</button>
         <span class="tmd-state" role="status" aria-live="polite"></span>`;
       row.querySelector(".tmd-dismiss").onclick = () => dismissTask(task);
+      row.querySelector(".tmd-reveal").onclick = () => revealFile(task);
+      row.onclick = (event) => {
+        if (!event.target.closest("button") && row.classList.contains("tmd-openable")) openFile(task);
+      };
+      row.onkeydown = (event) => {
+        if (event.key === "Enter" && event.target === row && row.classList.contains("tmd-openable")) openFile(task);
+      };
       row.querySelector(".tmd-action").onclick = () => {
         if (["failed", "cancelled"].includes(task.state)) {
           dismissTask(task);
           downloadMedia(task.url, task.kind, task.suggestedName);
+        } else if (row.classList.contains("tmd-openable")) {
+          openFile(task);
         } else if (!task.finished && task.state !== "saving") {
           task.controller.abort(new DOMException("Download cancelled", "AbortError"));
           if (!task.running) finishTask(task, "cancelled");
@@ -429,8 +541,18 @@
     ring.setAttribute("aria-valuetext", label);
     ring.querySelector("circle").style.strokeDashoffset =
       RING_LENGTH * (1 - (spinning ? 0.28 : Math.max((percent ?? 0) / 100, 0.02)));
+    const openable = task.state === "completed" && Boolean(task.file);
+    row.classList.toggle("tmd-openable", openable);
+    row.dataset.kind = task.kind;
+    row.tabIndex = openable ? 0 : -1;
+    const reveal = row.querySelector(".tmd-reveal");
+    reveal.hidden = !openable;
+    reveal.title = t("showFolder");
+    reveal.setAttribute("aria-label", t("showFolder"));
     let text = label;
-    if (task.error) {
+    if (task.hint || task.notice) {
+      text = t(task.hint || task.notice);
+    } else if (task.error) {
       text = formatDownloadError(task.error);
     } else if (task.state === "downloading" && task.received) {
       const speed = task.received / Math.max((performance.now() - task.startedAt) / 1000, 0.1);
@@ -439,15 +561,16 @@
         : formatBytes(task.received);
       text = `${amount} · ${t("rate", { speed: formatBytes(speed) })}`;
     } else if (["completed", "handedOff"].includes(task.state)) {
-      text = `${formatBytes(task.received)} · ${label}`;
+      text = `${formatBytes(task.received)} · ${openable ? t("clickToOpen") : label}`;
     }
     row.querySelector(".tmd-meta").textContent = text;
     const retryable = ["failed", "cancelled"].includes(task.state);
     const action = row.querySelector(".tmd-action");
-    const actionLabel = t(retryable ? "retry" : task.finished ? task.state : "cancel");
+    const actionLabel = openable ? t("openFile", { name: task.fileName }) :
+      t(retryable ? "retry" : task.finished ? task.state : "cancel");
     action.setAttribute("aria-label", actionLabel);
     action.title = actionLabel;
-    action.disabled = !retryable && (task.finished || task.state === "saving");
+    action.disabled = !retryable && !openable && (task.finished || task.state === "saving");
     const dismiss = row.querySelector(".tmd-dismiss");
     dismiss.hidden = !task.finished;
     dismiss.setAttribute("aria-label", t("dismiss"));
@@ -459,6 +582,7 @@
   const finishTask = (task, state, error) => {
     if (task.finished) return;
     task.finished = true;
+    task.hint = "";
     clearTimeout(task.progressTimer);
     task.state = state;
     task.error = error;
@@ -472,6 +596,15 @@
   const runTask = async (task) => {
     const parts = [];
     let writable;
+    let createdHere = false;
+    const openWritable = async (mime) => {
+      if (task.folder) {
+        task.file = await createUniqueFile(task.folder, getDownloadFileName(task.url, mime, task.kind, task.suggestedName));
+        createdHere = true;
+        task.fileName = task.file.name;
+      }
+      writable = await task.file.createWritable();
+    };
     const checkCancelled = () => {
       if (task.controller.signal.aborted) throw task.controller.signal.reason;
     };
@@ -479,7 +612,7 @@
       checkCancelled();
       task.state = "preparing";
       renderTask(task);
-      if (task.handle) writable = await task.handle.createWritable();
+      if (task.file) await openWritable();
       checkCancelled();
       task.state = "downloading";
       task.startedAt = performance.now();
@@ -490,7 +623,10 @@
       do {
         const part = await fetchMediaPart(task.url, offset, total, task.kind, {
           signal: task.controller.signal,
-          write: writable ? (chunk) => writable.write(chunk) : undefined,
+          write: task.folder || writable ? async (chunk, type) => {
+            if (!writable) await openWritable(type);
+            await writable.write(chunk);
+          } : undefined,
           onProgress: (received, size) => {
             task.received = received;
             task.total = size;
@@ -505,11 +641,11 @@
           },
         });
         checkCancelled();
-        if (!writable) parts.push(part.blob);
+        if (part.blob) parts.push(part.blob);
         offset = part.nextOffset;
         total = part.totalSize;
         mime = part.mime;
-        task.fileName = getDownloadFileName(task.url, mime, task.kind, task.suggestedName);
+        task.fileName = task.file?.name || getDownloadFileName(task.url, mime, task.kind, task.suggestedName);
         task.received = offset;
         task.total = total;
         renderTask(task);
@@ -524,11 +660,18 @@
       if (writable) {
         try { await writable.abort(); } catch { }
       }
+      if (createdHere) {
+        try { await task.folder.removeEntry(task.file.name); } catch { }
+      }
+      task.file = null;
+      if (task.folder && error.name === "NotFoundError") {
+        forgetFolder();
+        error = downloadError("missingFolder");
+      }
       if (task.controller.signal.aborted || error.name === "AbortError") finishTask(task, "cancelled");
       else finishTask(task, "failed", error);
     } finally {
       parts.length = 0;
-      task.handle = null;
     }
   };
   const pumpDownloads = () => {
@@ -563,7 +706,8 @@
       if (downloadTasks.size < 20) break;
       if (previous.finished) dismissTask(previous);
     }
-    const suggestedName = suggested || (kind === "image" ? `${t("photoName")}_${formatStamp(new Date())}` : "");
+    const suggestedName = suggested || (kind === "audio" ? "" :
+      `${kind === "image" ? t("photoName") : "video"}_${formatStamp(new Date())}`);
     const task = {
       id: Math.random().toString(36).slice(2) + Date.now().toString(36),
       key, url, kind, suggestedName,
@@ -575,26 +719,32 @@
     downloadTasks.set(task.id, task);
     activeDownloads.set(key, task);
     showTask(task);
-    const enqueue = (handle) => {
+    const enqueue = (target = {}) => {
       if (task.finished) return;
-      task.handle = handle;
+      task.hint = "";
+      task.folder = target.folder || null;
+      task.file = target.file || null;
       task.state = "queued";
       renderTask(task);
       downloadQueue.push(task);
       pumpDownloads();
     };
+    const fail = (error) => {
+      task.hint = "";
+      if (error.name === "AbortError") finishTask(task, "cancelled");
+      else finishTask(task, "failed", error);
+    };
     try {
-      const pageWindow = typeof unsafeWindow === "undefined" ? window : unsafeWindow;
-      if (kind !== "image" && typeof pageWindow.showSaveFilePicker === "function" &&
-          pageWindow.self === pageWindow.top) {
+      if (canUseFolder() && !folderOff) {
+        if (!saveFolder) task.hint = "choosingFolder";
+        renderTask(task);
+        useFolder().then(enqueue, fail);
+      } else if (kind !== "image" && typeof pageWindow.showSaveFilePicker === "function" && isTopPage()) {
         Promise.resolve(pageWindow.showSaveFilePicker({ suggestedName: task.fileName }))
-          .then(enqueue, (error) => {
-            if (error.name === "AbortError") finishTask(task, "cancelled");
-            else finishTask(task, "failed", error);
-          });
-      } else enqueue(null);
+          .then((file) => enqueue({ file }), fail);
+      } else enqueue();
     } catch (error) {
-      finishTask(task, "failed", error);
+      fail(error);
     }
     return task.promise;
   };
@@ -666,40 +816,65 @@
     else if (imageUrl) tmdDownloadImage(imageUrl);
   };
 
-  const getNativePhotoDownload = (target) => {
-    if (!(target instanceof Element)) return null;
-    const link = target.closest("#MediaViewer .MediaViewerActions a[download]");
-    if (link) {
+  const readableBlobs = new Map();
+  const isDownloadable = (url) => {
+    if (!url || /\/hls\//.test(url)) return false;
+    if (!url.startsWith("blob:")) return true;
+    if (!readableBlobs.has(url)) {
+      readableBlobs.set(url, false);
+      fetch(url, { headers: { Range: "bytes=0-0" } }).then((response) => {
+        readableBlobs.set(url, response.ok);
+        response.body?.cancel().catch(() => {});
+      }, () => {});
+    }
+    return readableBlobs.get(url);
+  };
+  const checkViewerVideos = () => {
+    document.querySelectorAll(".media-viewer-movers .media-viewer-aspecter video, #MediaViewer .MediaViewerSlide--active video")
+      .forEach((video) => isDownloadable(getMediaSource(video)));
+  };
+  const getViewerVideoDownload = (video) => {
+    const url = getMediaSource(video);
+    return isDownloadable(url) ? { url, kind: "video" } : null;
+  };
+  const getNativeViewerDownload = (target) => {
+    if (!(target instanceof Element) || target.closest(".btn-menu")) return null;
+    const action = target.closest("#MediaViewer .MediaViewerActions a[download], #MediaViewer .MediaViewerActions button");
+    if (action) {
+      if (action.matches(".tmd-download") || !action.querySelector(".icon-download")) return null;
       const slide = document.querySelector("#MediaViewer .MediaViewerSlide--active");
-      if (!link.getAttribute("href") || !link.querySelector(".icon-download") || slide?.querySelector("video")) {
-        return null;
-      }
-      return { url: link.href, name: link.getAttribute("download") };
+      const video = slide?.querySelector("video");
+      if (video) return getViewerVideoDownload(video);
+      return action.matches("a[href]")
+        ? { url: action.href, kind: "image", name: action.getAttribute("download") } : null;
     }
     const button = target.closest(".media-viewer-whole .media-viewer-topbar .media-viewer-buttons button");
     if (!button || button.matches(".tmd-download") || !button.matches(WEB_K_DOWNLOAD_BUTTON_SELECTOR)) return null;
     const aspecters = button.closest(".media-viewer-whole")
       .querySelectorAll(".media-viewer-movers .media-viewer-aspecter");
     const media = aspecters[aspecters.length - 1];
-    if (!media || media.querySelector("video")) return null;
+    if (!media) return null;
+    const video = media.querySelector("video");
+    if (video) return getViewerVideoDownload(video);
     const images = media.querySelectorAll("img.thumbnail");
     const url = getMediaSource(images[images.length - 1]);
-    return url && !url.startsWith("data:") ? { url } : null;
+    return url && !url.startsWith("data:") ? { url, kind: "image" } : null;
   };
   ["mousedown", "click"].forEach((type) => {
     window.addEventListener(type, (event) => {
       if (type === "mousedown" && event.button !== 0) return;
-      const photo = getNativePhotoDownload(event.target);
-      if (!photo) return;
+      const media = getNativeViewerDownload(event.target);
+      if (!media) return;
       event.stopImmediatePropagation();
       if (type === "click") {
         event.preventDefault();
-        downloadMedia(photo.url, "image", photo.name);
+        downloadMedia(media.url, media.kind, media.name);
       }
     }, true);
   });
 
   const refreshWebA = () => {
+    checkViewerVideos();
     const story = document.getElementById("StoryViewer");
     if (story) {
       const header = story.querySelector(".GrsJNw3y") || story.querySelector(".DropdownMenu")?.parentNode;
@@ -744,6 +919,7 @@
 
   const refreshWebK = () => {
     refreshWebKDownloadIcon();
+    checkViewerVideos();
 
     const pinnedAudio = document.querySelector(".pinned-audio");
     const pinnedUtils = pinnedAudio?.querySelector(".pinned-container-wrapper-utils");
@@ -888,22 +1064,120 @@
     <header class="tmd-header">
       <strong class="tmd-title"></strong>
       <span class="tmd-badge" hidden></span>
-      <button class="tmd-round tmd-language" type="button" aria-expanded="false" aria-controls="tmd-settings">${icon("globe")}</button>
+      <span class="tmd-spacer"></span>
+      <button class="tmd-round tmd-clear" type="button" hidden>${icon("broom")}</button>
+      <button class="tmd-round tmd-language" type="button" aria-expanded="false" aria-controls="tmd-settings">${icon("tune")}</button>
       <button class="tmd-round tmd-collapse" type="button" aria-expanded="true" aria-controls="tmd-body">${icon("chevron")}</button>
     </header>
     <div id="tmd-body" class="tmd-body"><div class="tmd-clip">
-      <div id="tmd-settings" class="tmd-settings" inert><div class="tmd-clip"><div class="tmd-segments" role="group"></div></div></div>
+      <div id="tmd-settings" class="tmd-settings" inert><div class="tmd-clip">
+        <div class="tmd-segments" role="group"></div>
+        <div class="tmd-folder">${icon("folder")}<span class="tmd-folder-name"></span><button type="button" class="tmd-folder-pick"></button></div>
+      </div></div>
       <div class="tmd-list"></div>
     </div></div>`;
   const segments = panel.querySelector(".tmd-segments");
   const settings = panel.querySelector("#tmd-settings");
   const settingsToggle = panel.querySelector(".tmd-language");
+  const clearButton = panel.querySelector(".tmd-clear");
+  clearButton.onclick = (event) => {
+    event.stopPropagation();
+    for (const task of [...downloadTasks.values()]) {
+      if (task.finished) dismissTask(task);
+    }
+  };
+  const refreshFolderRow = () => {
+    const row = panel.querySelector(".tmd-folder");
+    const active = Boolean(saveFolder) && !folderOff;
+    row.hidden = !canUseFolder();
+    row.querySelector(".tmd-folder-name").textContent =
+      active ? t("folderLabel", { name: saveFolder.name }) : t("folderNone");
+    row.querySelector(".tmd-folder-pick").textContent = t(active ? "folderChange" : "folderPick");
+  };
+  panel.querySelector(".tmd-folder-pick").onclick = () => {
+    pickFolder().then(refreshFolderRow, () => {});
+  };
+  let preview = null;
+  const closePreview = () => {
+    if (!preview) return;
+    const { overlay, url } = preview;
+    preview = null;
+    overlay.remove();
+    URL.revokeObjectURL(url);
+  };
+  const showPreview = (file, kind) => {
+    const prefix = file.type.split("/")[0];
+    const type = ["image", "video", "audio"].includes(prefix) ? prefix : kind;
+    if (!type) return;
+    closePreview();
+    const url = URL.createObjectURL(file);
+    const overlay = document.createElement("div");
+    overlay.id = "tmd-preview";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", file.name);
+    overlay.innerHTML = `
+      <header class="tmd-preview-bar">
+        <span class="tmd-preview-name" dir="auto"></span>
+        <button type="button" class="tmd-preview-close">${icon("close")}</button>
+      </header>
+      <div class="tmd-preview-stage"></div>`;
+    overlay.querySelector(".tmd-preview-name").textContent = file.name;
+    const close = overlay.querySelector(".tmd-preview-close");
+    close.title = t("close");
+    close.setAttribute("aria-label", t("close"));
+    const media = document.createElement(type === "image" ? "img" : type);
+    if (type === "image") media.alt = file.name;
+    else {
+      media.controls = true;
+      media.autoplay = true;
+    }
+    media.src = url;
+    const stage = overlay.querySelector(".tmd-preview-stage");
+    stage.appendChild(media);
+    overlay.onclick = (event) => {
+      event.stopPropagation();
+      if (event.target === overlay || event.target === stage || close.contains(event.target)) closePreview();
+    };
+    preview = { overlay, url };
+    document.body.appendChild(overlay);
+    close.focus();
+  };
+  window.addEventListener("keydown", (event) => {
+    if (!preview) return;
+    event.stopImmediatePropagation();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closePreview();
+    }
+  }, true);
+  const openFile = async (task) => {
+    try {
+      showPreview(await task.file.getFile(), task.kind);
+      task.notice = "";
+    } catch (error) {
+      task.notice = error.name === "NotFoundError" ? "missingFile" : "noAccess";
+    }
+    renderTask(task);
+  };
+  const revealFile = async (task) => {
+    try {
+      const [picked] = await pageWindow.showOpenFilePicker({ startIn: task.file });
+      showPreview(await picked.getFile());
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        task.notice = error.name === "NotFoundError" ? "missingFile" : "noAccess";
+        renderTask(task);
+      }
+    }
+  };
   const setSettingsOpen = (open) => {
     const returnFocus = !open && settings.contains(document.activeElement);
     settings.classList.toggle("tmd-open", open);
     settings.inert = !open;
     settingsToggle.setAttribute("aria-expanded", String(open));
     if (open) {
+      refreshFolderRow();
       setCollapsed(false);
       segments.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
     } else if (returnFocus && !panel.hidden) settingsToggle.focus();
@@ -927,8 +1201,11 @@
     decimalFormat = new Intl.NumberFormat(uiLanguage, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     panel.lang = uiLanguage;
     panel.setAttribute("aria-label", t("mediaDownloads"));
-    settingsToggle.title = t("language");
-    settingsToggle.setAttribute("aria-label", t("language"));
+    settingsToggle.title = t("settings");
+    settingsToggle.setAttribute("aria-label", t("settings"));
+    clearButton.title = t("clearDone");
+    clearButton.setAttribute("aria-label", t("clearDone"));
+    refreshFolderRow();
     segments.setAttribute("aria-label", t("language"));
     segments.querySelector('[data-value="auto"]').textContent = t("automatic");
     for (const option of segments.children) {
@@ -1011,7 +1288,14 @@
     #tmd-panel .tmd-round:hover, #tmd-panel .tmd-round[aria-controls="tmd-settings"][aria-expanded="true"] { background: var(--tmd-hover); }
     #tmd-panel .tmd-round:active { transform: scale(.9); }
     #tmd-panel .tmd-round .tmd-icon { width: 20px; height: 20px; }
-    #tmd-panel .tmd-language { margin-left: auto; }
+    #tmd-panel .tmd-spacer { flex: 1; }
+    #tmd-panel .tmd-folder { display: flex; align-items: center; gap: 10px; margin: 0 4px 6px; padding: 4px 4px 4px 12px; border-radius: 19px; background: var(--tmd-hover); }
+    #tmd-panel .tmd-folder .tmd-icon { flex: 0 0 auto; width: 18px; height: 18px; color: var(--tmd-muted); }
+    #tmd-panel .tmd-folder-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+    #tmd-panel .tmd-folder-pick { height: 30px; padding: 0 12px; border-radius: 15px; font-size: 13px; font-weight: 500; color: var(--tmd-accent); }
+    #tmd-panel .tmd-folder-pick:hover { background: var(--tmd-surface); }
+    #tmd-panel .tmd-openable { cursor: pointer; }
+    #tmd-panel .tmd-reveal { width: 32px; height: 32px; margin-right: -8px; }
     #tmd-panel .tmd-collapse .tmd-icon { transition: transform .3s var(--tmd-ease); }
     #tmd-panel.tmd-collapsed { width: 240px; }
     #tmd-panel.tmd-collapsed .tmd-collapse .tmd-icon { transform: rotate(180deg); }
@@ -1037,6 +1321,9 @@
     #tmd-panel [data-state="downloading"] .tmd-action .tmd-icon-close, #tmd-panel [data-state="saving"] .tmd-action .tmd-icon-down,
     #tmd-panel [data-state="completed"] .tmd-action .tmd-icon-check, #tmd-panel [data-state="handedOff"] .tmd-action .tmd-icon-check,
     #tmd-panel [data-state="failed"] .tmd-action .tmd-icon-retry, #tmd-panel [data-state="cancelled"] .tmd-action .tmd-icon-retry { opacity: 1; transform: none; }
+    #tmd-panel .tmd-openable .tmd-action .tmd-icon-check { opacity: 0; transform: scale(.4); }
+    #tmd-panel .tmd-openable:not([data-kind="image"]) .tmd-action .tmd-icon-play,
+    #tmd-panel .tmd-openable[data-kind="image"] .tmd-action .tmd-icon-eye { opacity: 1; transform: none; }
     #tmd-panel [data-state="completed"] .tmd-action, #tmd-panel [data-state="handedOff"] .tmd-action { background: var(--tmd-success); }
     #tmd-panel [data-state="failed"] .tmd-action { background: var(--tmd-danger); }
     #tmd-panel [data-state="cancelled"] .tmd-action { background: var(--tmd-muted); }
@@ -1052,6 +1339,16 @@
     #tmd-panel .tmd-dismiss { width: 32px; height: 32px; }
     #tmd-panel .tmd-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     #tmd-panel.tmd-closing { opacity: 0; transform: translateY(12px) scale(.96); pointer-events: none; }
+    #tmd-preview { position: fixed; inset: 0; z-index: 2147483647; display: flex; flex-direction: column; background: rgba(0, 0, 0, .92); color: #fff; font: 400 14px/1.35 var(--font-regular, "Roboto", -apple-system, "Segoe UI", system-ui, sans-serif); animation: tmd-fade .2s; }
+    #tmd-preview .tmd-preview-bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+    #tmd-preview .tmd-preview-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    #tmd-preview .tmd-preview-close { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+    #tmd-preview .tmd-preview-close:hover { background: rgba(255, 255, 255, .12); }
+    #tmd-preview .tmd-icon { width: 22px; height: 22px; }
+    #tmd-preview .tmd-preview-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 16px 16px; }
+    #tmd-preview img, #tmd-preview video { width: auto; height: auto; max-width: 100%; max-height: 100%; margin: 0; border-radius: 12px; }
+    #tmd-preview audio { width: min(480px, 100%); }
+    @keyframes tmd-fade { from { opacity: 0; } }
     @keyframes tmd-in { from { opacity: 0; transform: translateY(20px) scale(.94); } }
     @keyframes tmd-row-in { from { opacity: 0; transform: translateY(10px); } }
     @keyframes tmd-pop { from { transform: scale(.4); } }
@@ -1061,6 +1358,7 @@
   document.head.appendChild(style);
   document.body.appendChild(panel);
   refreshLanguage();
+  folderReady.then(refreshFolderRow);
 
   const isWebK = location.hostname === "webk.telegram.org" || location.pathname.startsWith("/k/");
   const isWebA = location.hostname === "webz.telegram.org" || location.pathname.startsWith("/a/");
