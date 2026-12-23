@@ -10,7 +10,7 @@ Script para o [Telegram Web](https://web.telegram.org/) que baixa fotos, vídeos
 
 **[Testar a demonstração no site](https://ofaceoff.github.io/TelegramMDownloader/)**
 
-![Demonstração: abrir uma foto, escolher a pasta, baixar e abrir pelo painel](assets/demo.gif)
+![Demonstração: abrir uma foto, baixar e abrir pelo painel](assets/demo.gif)
 
 As imagens são de uma simulação: a conversa e os arquivos são fictícios.
 
@@ -18,9 +18,9 @@ As imagens são de uma simulação: a conversa e os arquivos são fictícios.
 
 - Põe um botão de baixar no player, nos Stories e nas mensagens de voz.
 - Mostra um painel com progresso, cancelar e tentar de novo, com até dois downloads ao mesmo tempo.
-- Pergunta a pasta uma vez e depois salva direto nela. Nomes repetidos ganham um número, nada é sobrescrito.
-- Abre a foto, ou reproduz o vídeo e o áudio, a partir do arquivo salvo no seu computador.
-- Tem uma pastinha em cada item salvo, que abre a janela de arquivos já na pasta de destino.
+- Salva em Downloads, como um download comum. Se quiser, escolha outra pasta nos ajustes: nela, nomes repetidos ganham um número e nada é sobrescrito.
+- Abre a foto, ou reproduz o vídeo e o áudio, por cima da conversa.
+- Tem uma pastinha em cada item salvo, que abre a janela de arquivos em Downloads ou na pasta escolhida.
 - Tem uma vassoura que limpa a lista sem apagar arquivo nenhum.
 - Fala português e inglês, seguindo o idioma do navegador ou a sua escolha.
 
@@ -38,15 +38,15 @@ Prefere colar à mão? Copie o conteúdo de [`telegrammdownloader.user.js`](tele
 ## Como usar
 
 1. Abra uma foto ou um vídeo e clique em baixar. Em mensagens de voz, reproduza a mensagem e use o botão que aparece na barra do player, no topo da conversa; o arquivo sai como `voz_data_hora.ogg`.
-2. No primeiro download, escolha a pasta. Crie uma só para isso, como `Downloads\Telegram`, porque o navegador costuma recusar a pasta Downloads inteira. Se ele perguntar sobre a permissão, escolha permitir em todas as visitas.
+2. O arquivo vai para Downloads. Para usar outra pasta, abra os ajustes do painel e clique em **Escolher pasta**. O navegador recusa Downloads e a Área de Trabalho inteiros, então use uma pasta dentro deles, como `Downloads\Telegram`. Se ele perguntar sobre a permissão, escolha permitir em todas as visitas.
 3. Clique no item concluído para ver ou reproduzir.
 4. Use a pastinha para chegar ao arquivo, o X para tirar o item da lista e a vassoura para limpar o que já terminou.
 
-Para trocar de pasta ou de idioma, abra os ajustes no topo do painel.
+Para trocar de pasta ou de idioma, abra os ajustes no topo do painel. **Usar Downloads** volta ao padrão.
 
 ## Navegadores
 
-| Navegador | Baixar | Escolher pasta, abrir e tocar pelo painel |
+| Navegador | Baixar e abrir pelo painel | Escolher outra pasta e usar a pastinha |
 | --- | --- | --- |
 | Chrome e Edge | Sim | Sim |
 | Brave | Sim | Depois de ativar **File System Access API** em `brave://flags` e reiniciar |
@@ -59,6 +59,8 @@ O script não tem servidor, conta nem estatísticas. As requisições que ele fa
 ## Dúvidas
 
 **Funciona no aplicativo do Telegram?** Não, só no Telegram Web, nas versões K e A.
+
+**Onde os arquivos são salvos?** Por padrão, na pasta Downloads. Para mudar, use **Escolher pasta** nos ajustes do painel.
 
 **Um vídeo abriu um menu de qualidade.** Em alguns vídeos com várias qualidades, o botão de baixar abre o menu do próprio Telegram. Quem faz esse download é o Telegram, então ele não aparece no painel nem vai para a pasta escolhida.
 

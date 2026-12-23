@@ -10,7 +10,7 @@ A script for [Telegram Web](https://web.telegram.org/) that downloads photos, vi
 
 **[Try the demo on the website](https://ofaceoff.github.io/TelegramMDownloader/)**
 
-![Demo: open a photo, choose the folder, download it and open it from the panel](assets/demo-en.gif)
+![Demo: open a photo, download it and open it from the panel](assets/demo-en.gif)
 
 The images come from a simulation: the chat and the files are made up.
 
@@ -18,9 +18,9 @@ The images come from a simulation: the chat and the files are made up.
 
 - Adds a download button to the media viewer, to Stories and to voice messages.
 - Shows a panel with progress, cancel and retry, running up to two downloads at a time.
-- Asks for the folder once, then saves straight to it. Repeated names get a number, nothing is overwritten.
-- Opens the photo, or plays the video and audio, from the file saved on your computer.
-- Has a small folder button on each saved item, which opens the file window already in the destination folder.
+- Saves to Downloads, like any download. If you like, pick another folder in the settings: there, repeated names get a number and nothing is overwritten.
+- Opens the photo, or plays the video and audio, right over the conversation.
+- Has a small folder button on each saved item, which opens the file window in Downloads or in the chosen folder.
 - Has a broom that clears the list without deleting any file.
 - Speaks Portuguese and English, following your browser language or your own choice.
 
@@ -38,15 +38,15 @@ Prefer to paste it by hand? Copy the contents of [`telegrammdownloader.user.js`]
 ## How to use it
 
 1. Open a photo or a video and click download. For voice messages, play the message and use the button that shows up on the player bar, at the top of the chat; the file is saved as `voice_date_time.ogg`.
-2. On the first download, choose the folder. Create one just for this, such as `Downloads\Telegram`, because browsers usually refuse the whole Downloads folder. If it asks about permission, choose to allow on every visit.
+2. The file goes to Downloads. To use another folder, open the panel settings and click **Choose folder**. The browser refuses the whole Downloads or Desktop folder, so use a folder inside them, such as `Downloads\Telegram`. If it asks about permission, choose to allow on every visit.
 3. Click a completed item to view or play it.
 4. Use the small folder button to reach the file, the X to remove the item from the list and the broom to clear what has finished.
 
-To change the folder or the language, open the settings at the top of the panel.
+To change the folder or the language, open the settings at the top of the panel. **Use Downloads** goes back to the default.
 
 ## Browsers
 
-| Browser | Download | Choose a folder, open and play from the panel |
+| Browser | Download and open from the panel | Choose another folder and use the folder button |
 | --- | --- | --- |
 | Chrome and Edge | Yes | Yes |
 | Brave | Yes | After turning on **File System Access API** in `brave://flags` and restarting |
@@ -59,6 +59,8 @@ The script has no server, account or analytics. The requests it makes are there 
 ## Questions
 
 **Does it work in the Telegram app?** No, only in Telegram Web, versions K and A.
+
+**Where are the files saved?** In the Downloads folder by default. To change it, use **Choose folder** in the panel settings.
 
 **A video opened a quality menu.** With some videos that come in several qualities, the download button opens Telegram's own menu. Telegram handles that download, so it does not show up in the panel or go to the folder you chose.
 
