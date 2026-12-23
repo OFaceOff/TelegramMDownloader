@@ -20,7 +20,8 @@ The images come from a simulation: the chat and the files are made up.
 - Shows a panel with progress, cancel and retry, running up to two downloads at a time.
 - Saves to Downloads, like any download. If you like, pick another folder in the settings: there, repeated names get a number and nothing is overwritten.
 - Opens the photo, or plays the video and audio, right over the conversation.
-- Has a small folder button on each saved item, which opens the file window in Downloads or in the chosen folder.
+- Has a Folder button on each saved item: with the [optional extension](#optional-open-the-files-folder), it opens your file manager with the item selected.
+- Lets you choose whether the panel stays open or closes when the list is empty, in the panel settings or in the Tampermonkey menu.
 - Has a broom that clears the list without deleting any file.
 - Speaks Portuguese and English, following your browser language or your own choice.
 
@@ -35,18 +36,31 @@ The images come from a simulation: the chat and the files are made up.
 
 Prefer to paste it by hand? Copy the contents of [`telegrammdownloader.user.js`](telegrammdownloader.user.js), choose "Create a new script" in Tampermonkey, delete whatever is there, paste and save with `Ctrl + S`.
 
+## Optional: open the file's folder
+
+A Tampermonkey script cannot open your file manager; only a browser extension can. The [`extensao/`](extensao/) folder holds a very small one for Chrome, Edge and Brave:
+
+1. Download the project ([ZIP](https://github.com/OFaceOff/TelegramMDownloader/archive/refs/heads/main.zip)) and extract it.
+2. Open the extensions page and turn on **Developer mode**.
+3. Click **Load unpacked** and pick the `extensao` folder. Do not delete or move that folder afterwards.
+4. Reload Telegram Web.
+
+It asks only for the downloads permission, runs only on Telegram Web and does a single thing: show in its folder a file that Telegram Web downloaded. Without it, the folder button shows the `Ctrl+J` shortcut, which opens the browser downloads.
+
+Files saved to a folder you picked do not appear in the browser downloads, so for those the folder button only tells you the folder name.
+
 ## How to use it
 
 1. Open a photo or a video and click download. For voice messages, play the message and use the button that shows up on the player bar, at the top of the chat; the file is saved as `voice_date_time.ogg`.
 2. The file goes to Downloads. To use another folder, open the panel settings and click **Choose folder**. The browser refuses the whole Downloads or Desktop folder, so use a folder inside them, such as `Downloads\Telegram`. If it asks about permission, choose to allow on every visit.
 3. Click a completed item to view or play it.
-4. Use the small folder button to reach the file, the X to remove the item from the list and the broom to clear what has finished.
+4. Use the folder button to see where the file is, the X to remove the item from the list and the broom to clear what is finished.
 
-To change the folder or the language, open the settings at the top of the panel. **Use Downloads** goes back to the default.
+To change the folder or the language, or to turn on **Keep panel open**, open the settings at the top of the panel. **Use Downloads** goes back to the default.
 
 ## Browsers
 
-| Browser | Download and open from the panel | Choose another folder and use the folder button |
+| Browser | Download and open from the panel | Choose another folder |
 | --- | --- | --- |
 | Chrome and Edge | Yes | Yes |
 | Brave | Yes | After turning on **File System Access API** in `brave://flags` and restarting |
@@ -66,7 +80,7 @@ The script has no server, account or analytics. The requests it makes are there 
 
 **I reloaded the page and the list is gone.** The list lasts only while the tab is open. The files stay in the folder.
 
-**The folder button did not open the file manager.** A website cannot open your file manager, so it opens the system "Open" window in the right folder.
+**The folder button did not open my file manager.** Install the [optional extension](#optional-open-the-files-folder) and reload the tab.
 
 **The download button did not show up.** Check step 2 of the installation, make sure the script is turned on in Tampermonkey and reload the tab.
 

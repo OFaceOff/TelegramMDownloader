@@ -20,7 +20,8 @@ As imagens são de uma simulação: a conversa e os arquivos são fictícios.
 - Mostra um painel com progresso, cancelar e tentar de novo, com até dois downloads ao mesmo tempo.
 - Salva em Downloads, como um download comum. Se quiser, escolha outra pasta nos ajustes: nela, nomes repetidos ganham um número e nada é sobrescrito.
 - Abre a foto, ou reproduz o vídeo e o áudio, por cima da conversa.
-- Tem uma pastinha em cada item salvo, que abre a janela de arquivos em Downloads ou na pasta escolhida.
+- Tem uma Pasta em cada item salvo: com a [extensão opcional](#opcional-abrir-a-pasta-do-arquivo), ela abre o Explorador de Arquivos com o item selecionado.
+- Deixa você escolher se o painel fica sempre aberto ou fecha quando a lista esvazia, nos ajustes do painel ou no menu do Tampermonkey.
 - Tem uma vassoura que limpa a lista sem apagar arquivo nenhum.
 - Fala português e inglês, seguindo o idioma do navegador ou a sua escolha.
 
@@ -35,18 +36,31 @@ As imagens são de uma simulação: a conversa e os arquivos são fictícios.
 
 Prefere colar à mão? Copie o conteúdo de [`telegrammdownloader.user.js`](telegrammdownloader.user.js), escolha "Criar um novo script" no Tampermonkey, apague o que vier escrito, cole e salve com `Ctrl + S`.
 
+## Opcional: abrir a pasta do arquivo
+
+Um script do Tampermonkey não pode abrir o Explorador de Arquivos; só uma extensão do navegador pode. A pasta [`extensao/`](extensao/) tem uma, bem pequena, para Chrome, Edge e Brave:
+
+1. Baixe o projeto ([ZIP](https://github.com/OFaceOff/TelegramMDownloader/archive/refs/heads/main.zip)) e extraia.
+2. Abra a página de extensões e ligue o **Modo do desenvolvedor**.
+3. Clique em **Carregar sem compactação** e escolha a pasta `extensao`. Não apague nem mova essa pasta depois.
+4. Recarregue o Telegram Web.
+
+Ela pede só a permissão de downloads, roda apenas no Telegram Web e só faz uma coisa: mostrar na pasta um arquivo que o Telegram Web baixou. Sem ela, a Pasta mostra o atalho `Ctrl+J`, que abre os downloads do navegador.
+
+Arquivos salvos numa pasta escolhida por você não entram nos downloads do navegador, então para eles a Pasta só informa o nome da pasta.
+
 ## Como usar
 
 1. Abra uma foto ou um vídeo e clique em baixar. Em mensagens de voz, reproduza a mensagem e use o botão que aparece na barra do player, no topo da conversa; o arquivo sai como `voz_data_hora.ogg`.
 2. O arquivo vai para Downloads. Para usar outra pasta, abra os ajustes do painel e clique em **Escolher pasta**. O navegador recusa Downloads e a Área de Trabalho inteiros, então use uma pasta dentro deles, como `Downloads\Telegram`. Se ele perguntar sobre a permissão, escolha permitir em todas as visitas.
 3. Clique no item concluído para ver ou reproduzir.
-4. Use a pastinha para chegar ao arquivo, o X para tirar o item da lista e a vassoura para limpar o que já terminou.
+4. Use a Pasta para ver onde o arquivo está, o X para tirar o item da lista e a vassoura para limpar o que já terminou.
 
-Para trocar de pasta ou de idioma, abra os ajustes no topo do painel. **Usar Downloads** volta ao padrão.
+Para trocar de pasta ou de idioma, ou para ligar **Manter painel aberto**, abra os ajustes no topo do painel. **Usar Downloads** volta ao padrão.
 
 ## Navegadores
 
-| Navegador | Baixar e abrir pelo painel | Escolher outra pasta e usar a pastinha |
+| Navegador | Baixar e abrir pelo painel | Escolher outra pasta |
 | --- | --- | --- |
 | Chrome e Edge | Sim | Sim |
 | Brave | Sim | Depois de ativar **File System Access API** em `brave://flags` e reiniciar |
@@ -66,7 +80,7 @@ O script não tem servidor, conta nem estatísticas. As requisições que ele fa
 
 **Recarreguei a página e a lista sumiu.** A lista vale só enquanto a aba está aberta. Os arquivos continuam na pasta.
 
-**A pastinha não abriu o Explorador.** Um site não consegue abrir o Explorador de Arquivos, por isso ela abre a janela "Abrir" do sistema na pasta certa.
+**A Pasta não abriu o Explorador.** Instale a [extensão opcional](#opcional-abrir-a-pasta-do-arquivo) e recarregue a aba.
 
 **O botão de baixar não apareceu.** Confira o passo 2 da instalação, veja se o script está ligado no Tampermonkey e recarregue a aba.
 
