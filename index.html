@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TelegramMDownloader: do chat direto para a sua pasta</title>
+<meta name="description" content="Userscript para o Telegram Web que baixa fotos, vídeos, GIFs e mensagens de voz para uma pasta que você escolhe, com um painel para acompanhar e abrir tudo.">
+<meta name="theme-color" content="#2451e6">
+<meta property="og:type" content="website">
+<meta property="og:title" content="TelegramMDownloader">
+<meta property="og:description" content="Do chat direto para a sua pasta. Teste a demonstração e veja como instalar.">
+<meta property="og:image" content="https://ofaceoff.github.io/TelegramMDownloader/assets/capa.png">
+<script>
+(() => {
+  const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+  const asked = new URLSearchParams(location.search).get("lang");
+  if (asked === "pt") { try { localStorage.setItem("tmdl-language", "pt"); } catch {} }
+  const saved = asked || read("tmdl-language");
+  if (saved ? saved === "en" : !(navigator.language || "pt").toLowerCase().startsWith("pt")) location.replace("en/index.html" + location.hash);
+  document.documentElement.dataset.theme = read("tmdl-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+})();
+</script>
+<link rel="alternate" hreflang="pt-BR" href="https://ofaceoff.github.io/TelegramMDownloader/">
+<link rel="alternate" hreflang="en" href="https://ofaceoff.github.io/TelegramMDownloader/en/">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/panel.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#topo">
+    <img src="assets/logo.svg" alt="" width="34" height="34">
+    <span>TelegramMDownloader</span>
+  </a>
+  <nav class="links">
+    <a href="#demo" data-t="navDemo">Demonstração</a>
+    <a href="#instalar" data-t="navInstall">Instalar</a>
+    <a href="#duvidas" data-t="navFaq">Dúvidas</a>
+    <a href="https://github.com/OFaceOff/TelegramMDownloader" rel="noopener">GitHub</a>
+  </nav>
+  <div class="tools">
+    <button type="button" class="theme" id="theme" aria-label="Usar tema escuro">
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg>
+    </button>
+    <div class="lang" role="group" data-t-label="siteLanguage" aria-label="Idioma do site">
+      <a data-lang="pt" hreflang="pt-BR" href="index.html?lang=pt" aria-current="page">PT</a>
+      <a data-lang="en" hreflang="en" href="en/index.html">EN</a>
+    </div>
+  </div>
+</header>
+
+<main id="topo">
+  <div class="stage">
+    <section class="hero">
+      <h1><span class="line"><span data-t="heroLine1">Do chat direto</span></span><span class="line"><span data-t="heroLine2">para a sua pasta.</span></span></h1>
+      <div class="hero-row">
+        <p data-t="heroText">Um script para o Telegram Web que baixa fotos, vídeos, GIFs e mensagens de voz, mostra o progresso em um painel e deixa você abrir tudo sem sair da conversa.</p>
+        <div class="actions">
+          <a class="btn btn-sun" href="#instalar" data-t="ctaInstall">Instalar o script</a>
+          <a class="btn btn-line" href="#demo" data-t="ctaDemo">Testar a demonstração</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="demo" id="demo" data-t-label="demoLabel" aria-label="Demonstração interativa">
+      <div class="window" id="demo-window">
+        <div class="window-bar">
+          <span data-t="demoTag">Simulação: nada é baixado de verdade</span>
+          <button type="button" id="demo-reset" data-t="demoReset">Reiniciar</button>
+        </div>
+        <div class="demo-app" id="demo-app">
+          <aside class="chats" aria-hidden="true">
+            <div class="chat-item active"><span class="avatar a1">TS</span><div><b>Trilha da Serra</b><span data-t="chat1Last">Ana: mensagem de voz</span></div></div>
+            <div class="chat-item"><span class="avatar a2">FV</span><div><b data-t="chat2">Fotos da viagem</b><span data-t="chat2Last">Léo: amanhã eu envio</span></div></div>
+            <div class="chat-item"><span class="avatar a3">CL</span><div><b data-t="chat3">Clube do livro</b><span data-t="chat3Last">Bia: capítulo 4 hoje</span></div></div>
+          </aside>
+          <div class="conversation">
+            <div class="conv-head"><span class="avatar a1">TS</span><div><b>Trilha da Serra</b><span data-t="members">3 participantes</span></div></div>
+            <div class="pinned" id="pinned" hidden>
+              <span class="pinned-bar"></span>
+              <div><b>Ana</b><span data-t="voiceMessage">Mensagem de voz</span></div>
+              <button type="button" class="icon-btn" id="pinned-download" data-t-label="download" aria-label="Baixar"><svg viewBox="0 0 24 24"><path d="M12 5v13M6.5 12.5 12 18l5.5-5.5"/></svg></button>
+              <button type="button" class="icon-btn" id="pinned-close" data-t-label="close" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+            </div>
+            <div class="messages">
+              <div class="bubble">
+                <span class="who w1">Ana</span>
+                <button type="button" class="media" data-media="photo" data-t-label="openPhoto" aria-label="Abrir a foto"><canvas></canvas></button>
+                <p data-t="msg1">Olha o nascer do sol lá de cima</p>
+              </div>
+              <div class="bubble">
+                <span class="who w2">Léo</span>
+                <button type="button" class="media" data-media="video" data-t-label="openVideo" aria-label="Abrir o vídeo"><canvas></canvas><span class="duration">0:08</span><span class="play-badge"><svg viewBox="0 0 24 24"><path d="M8.5 6v12l10-6Z"/></svg></span></button>
+                <p data-t="msg2">E o rio hoje cedo</p>
+              </div>
+              <div class="bubble mine"><p data-t="msg3">Que lindo, vou guardar.</p></div>
+              <div class="bubble voice-bubble">
+                <span class="who w1">Ana</span>
+                <div class="voice">
+                  <button type="button" class="voice-play" id="voice-play" data-t-label="playVoice" aria-label="Tocar a mensagem de voz"><svg viewBox="0 0 24 24"><path d="M8.5 6v12l10-6Z"/></svg></button>
+                  <canvas id="voice-wave"></canvas>
+                  <span>0:12</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="viewer" id="viewer" hidden>
+            <div class="viewer-top">
+              <div><b id="viewer-who">Ana</b><span data-t="viewerWhen">hoje, 07:14</span></div>
+              <button type="button" class="icon-btn" id="viewer-download" data-t-label="download" aria-label="Baixar"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5 12 15.5l5-5M5 20h14"/></svg></button>
+              <button type="button" class="icon-btn" id="viewer-close" data-t-label="close" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+            </div>
+            <div class="viewer-stage"><canvas id="viewer-canvas"></canvas></div>
+          </div>
+
+          <section class="tmd-panel" id="panel" data-t-label="panelLabel" aria-label="Painel de downloads" hidden></section>
+
+          <div class="preview" id="preview" hidden></div>
+          <div class="sheet" id="sheet" hidden></div>
+          <svg class="ghost" id="ghost" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8.5-6.2 1.3L9.6 19Z"/></svg>
+        </div>
+      </div>
+      <ol class="coach" id="coach">
+        <li data-t="coach1">Abra a foto ou o vídeo</li>
+        <li data-t="coach2">Clique em baixar</li>
+        <li data-t="coach3">Escolha a pasta</li>
+        <li data-t="coach4">Abra pelo painel</li>
+      </ol>
+    </section>
+    <svg class="liquid" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" style="--fill: var(--page)"><path d="M0 60 H1440 V120 H0Z"/></svg>
+  </div>
+
+  <section class="features">
+    <h2 data-t="featuresTitle">O que muda no seu Telegram Web</h2>
+    <div class="story">
+      <div class="story-stage" id="story-stage" data-scene="0" aria-hidden="true">
+        <div class="scene scene-0">
+          <div class="drop-files"><i></i><i></i><i></i></div>
+          <svg class="big-folder" viewBox="0 0 200 150"><path class="back" d="M10 30a14 14 0 0 1 14-14h50l18 20h84a14 14 0 0 1 14 14v76a14 14 0 0 1-14 14H24a14 14 0 0 1-14-14Z"/><path class="front" d="M10 62h180v64a14 14 0 0 1-14 14H24a14 14 0 0 1-14-14Z"/></svg>
+          <span class="path">Downloads\Telegram</span>
+        </div>
+        <div class="scene scene-1">
+          <div class="player">
+            <canvas id="story-video"></canvas>
+            <div class="player-bar"><svg viewBox="0 0 24 24"><path d="M8 5h3v14H8zM14 5h3v14h-3z"/></svg><span class="track"><span></span></span><span>0:08</span></div>
+          </div>
+        </div>
+        <div class="scene scene-2">
+          <div class="explorer">
+            <div class="explorer-bar">Downloads › Telegram</div>
+            <div class="explorer-row"><span class="thumb t-photo"></span><span>foto_2026-12-22.jpg</span><span>284 KB</span></div>
+            <div class="explorer-row hit"><span class="thumb t-video"></span><span>rio-hoje-cedo.mp4</span><span>3,1 MB</span></div>
+            <div class="explorer-row"><span class="thumb t-audio"></span><span>audio-passaros.ogg</span><span>48 KB</span></div>
+          </div>
+        </div>
+        <div class="scene scene-3">
+          <div class="sweep">
+            <div class="sweep-row"><i></i><b></b></div>
+            <div class="sweep-row"><i></i><b></b></div>
+            <div class="sweep-row"><i></i><b></b></div>
+            <svg class="broom" viewBox="0 0 24 24"><path d="m20 4-7 7M10.5 8.5l5 5M10.5 8.5C9 11 6.5 12.5 3.5 13l7.5 7.5c2.5-1.5 4.5-4 4.5-7M7 16.5l2-2"/></svg>
+          </div>
+          <span class="path" data-t="sweepNote">Os 3 arquivos continuam na pasta</span>
+        </div>
+      </div>
+      <div class="story-steps">
+        <article class="story-step" data-scene="0">
+          <h3 data-t="f1Title">Você escolhe a pasta uma vez</h3>
+          <p data-t="f1Text">No primeiro download o navegador pergunta onde salvar. Depois disso, tudo vai para lá sem abrir janela nenhuma, e nada é sobrescrito: nomes repetidos ganham um número.</p>
+        </article>
+        <article class="story-step" data-scene="1">
+          <h3 data-t="f2Title">Toca direto do seu computador</h3>
+          <p data-t="f2Text">Clique em um item concluído para ver a foto ou reproduzir o vídeo e o áudio a partir do arquivo salvo, por cima da conversa.</p>
+        </article>
+        <article class="story-step" data-scene="2">
+          <h3 data-t="f3Title">A pastinha leva até o arquivo</h3>
+          <p data-t="f3Text">O botão ao lado do X abre a janela de arquivos já na pasta onde o item foi salvo. Um site não consegue abrir o Explorador, por isso é a janela “Abrir” do sistema.</p>
+        </article>
+        <article class="story-step" data-scene="3">
+          <h3 data-t="f4Title">A vassoura limpa a lista, não os arquivos</h3>
+          <p data-t="f4Text">Tire do painel o que já terminou com um clique. O que foi baixado continua intacto no seu computador.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+  <svg class="liquid flip" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" style="--fill: var(--band); --back: var(--page)"><path d="M0 60 H1440 V120 H0Z"/></svg>
+
+  <section class="install" id="instalar">
+    <div class="install-head">
+      <h2 data-t="installTitle">Instale em cinco passos</h2>
+      <div class="tabs" role="tablist" data-t-label="browserLabel" aria-label="Seu navegador">
+        <button type="button" role="tab" data-browser="chrome" aria-selected="true">Chrome</button>
+        <button type="button" role="tab" data-browser="edge" aria-selected="false">Edge</button>
+        <button type="button" role="tab" data-browser="brave" aria-selected="false">Brave</button>
+        <button type="button" role="tab" data-browser="firefox" aria-selected="false">Firefox</button>
+      </div>
+    </div>
+    <ol class="steps" id="steps">
+      <li>
+        <h3 data-t="s1Title">Instale o Tampermonkey</h3>
+        <p data-t="s1Text">É a extensão gratuita que roda o script no navegador.</p>
+        <a class="btn btn-line" href="https://www.tampermonkey.net/" target="_blank" rel="noopener" data-t="s1Button">Abrir tampermonkey.net</a>
+      </li>
+      <li>
+        <h3 data-t="s2Title">Permita que ele rode scripts</h3>
+        <div data-only="chrome edge brave">
+          <p data-t="s2Text">Abra a página de extensões, entre nos detalhes do Tampermonkey e ative <b>Allow User Scripts</b> (permitir scripts do usuário). Se essa opção não existir, ative o <b>Modo do desenvolvedor</b>.</p>
+          <button type="button" class="copy" data-copy="chrome://extensions" data-only="chrome">chrome://extensions</button>
+          <button type="button" class="copy" data-copy="edge://extensions" data-only="edge">edge://extensions</button>
+          <button type="button" class="copy" data-copy="brave://extensions" data-only="brave">brave://extensions</button>
+        </div>
+        <div data-only="brave">
+          <p data-t="s2Brave">No Brave a escolha de pasta vem desligada. Abra a página abaixo, procure por <b>File System Access API</b>, ative e reinicie o navegador.</p>
+          <button type="button" class="copy" data-copy="brave://flags">brave://flags</button>
+        </div>
+        <div data-only="firefox">
+          <p data-t="s2Firefox">No Firefox não é preciso ativar nada. Só saiba que ele não permite escolher uma pasta: os arquivos vão para os Downloads do navegador, sem a pastinha e sem tocar pelo painel.</p>
+        </div>
+      </li>
+      <li>
+        <h3 data-t="s3Title">Instale o script</h3>
+        <p data-t="s3Text">O Tampermonkey abre uma tela de confirmação; clique em <b>Instalar</b>. Se aparecer só o código, volte ao passo 2.</p>
+        <a class="btn btn-sun" href="https://raw.githubusercontent.com/OFaceOff/TelegramMDownloader/main/telegrammdownloader.user.js" target="_blank" rel="noopener" data-t="s3Button">Instalar o script</a>
+        <details>
+          <summary data-t="s3ManualTitle">Prefere colar o código à mão?</summary>
+          <p data-t="s3ManualText">Abra o arquivo <code>telegrammdownloader.user.js</code> e copie tudo. No Tampermonkey, escolha “Criar um novo script”, apague o que vier escrito, cole e salve com Ctrl + S.</p>
+        </details>
+      </li>
+      <li>
+        <h3 data-t="s4Title">Abra o Telegram Web</h3>
+        <p data-t="s4Text">Entre na sua conta como sempre. Se a aba já estava aberta, recarregue a página.</p>
+        <a class="btn btn-line" href="https://web.telegram.org/" target="_blank" rel="noopener" data-t="s4Button">Abrir web.telegram.org</a>
+      </li>
+      <li>
+        <h3 data-t="s5Title">Baixe algo e escolha a pasta</h3>
+        <p data-only="chrome edge brave" data-t="s5Text">Crie uma pasta só para isso, como <code>Downloads\Telegram</code>, porque o navegador costuma recusar a pasta Downloads inteira. Se ele perguntar sobre a permissão, escolha permitir em todas as visitas.</p>
+        <p data-only="firefox" data-t="s5Firefox">Abra uma foto ou um vídeo e clique em baixar. O painel mostra o progresso e o arquivo vai para os Downloads do Firefox.</p>
+      </li>
+    </ol>
+  </section>
+  <svg class="liquid" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" style="--fill: var(--page); --back: var(--band)"><path d="M0 60 H1440 V120 H0Z"/></svg>
+
+  <section class="faq" id="duvidas">
+    <h2 data-t="faqTitle">Dúvidas</h2>
+    <div class="faq-list">
+      <details>
+        <summary data-t="q1">Funciona no aplicativo do Telegram?</summary>
+        <p data-t="a1">Não. Só no Telegram Web, em web.telegram.org, nas versões K e A.</p>
+      </details>
+      <details>
+        <summary data-t="q2">Meus arquivos passam por algum servidor?</summary>
+        <p data-t="a2">Não. O script roda dentro do seu navegador e grava direto no seu computador. Quem consulta o GitHub é o Tampermonkey, para saber se existe versão nova.</p>
+      </details>
+      <details>
+        <summary data-t="q3">Um vídeo abriu um menu de qualidade. É normal?</summary>
+        <p data-t="a3">Sim. Vídeos com várias qualidades continuam usando o menu do próprio Telegram e não aparecem no painel.</p>
+      </details>
+      <details>
+        <summary data-t="q4">Recarreguei a página e a lista sumiu. Perdi os arquivos?</summary>
+        <p data-t="a4">Não. A lista vale só enquanto a aba está aberta; os arquivos continuam na pasta.</p>
+      </details>
+      <details>
+        <summary data-t="q5">O botão de baixar não apareceu.</summary>
+        <p data-t="a5">Confira o passo 2, veja se o script está ligado no Tampermonkey e recarregue a aba do Telegram.</p>
+      </details>
+      <details>
+        <summary data-t="q6">Como recebo atualizações?</summary>
+        <p data-t="a6">Se você instalou pelo botão, o Tampermonkey verifica o repositório e oferece a versão nova quando ela sair.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p class="giant" aria-hidden="true">TelegramMDownloader</p>
+  <div class="footer-row">
+    <p data-t="madeBy">Feito por Face Off. Código no <a href="https://github.com/OFaceOff/TelegramMDownloader" rel="noopener">GitHub</a>.</p>
+    <p data-t="credit">Baseado no <a href="https://github.com/Neet-Nestor/Telegram-Media-Downloader" rel="noopener">Telegram Media Downloader</a>, de Nestor Qin, publicado sob GPLv3.</p>
+    <p data-t="disclaimer">Projeto independente, sem ligação com o Telegram. Baixe apenas o que você tem direito de guardar.</p>
+  </div>
+</footer>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
