@@ -305,7 +305,7 @@ details[open]::details-content { block-size: auto; }
 .footer { background: var(--hero); padding: 60px var(--gutter) 40px; overflow: hidden; }
 .giant { font: 800 clamp(2rem, 8.1vw, 8.4rem)/1 var(--display); letter-spacing: -.035em; white-space: nowrap; text-align: center; font-stretch: 80%; transition: font-stretch 1.2s var(--ease); }
 .giant.seen { font-stretch: 100%; }
-.footer-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; max-width: 1240px; margin: 40px auto 0; font-size: .95rem; color: #e3e9ff; }
+.footer-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; max-width: 1240px; margin: 40px auto 0; font-size: .95rem; color: #e3e9ff; }
 
 body, .stage, .features, .faq, .install, .footer, main > .liquid { transition: background-color .45s, color .45s; }
 .liquid path { transition: fill .45s; }

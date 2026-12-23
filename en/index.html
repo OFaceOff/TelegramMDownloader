@@ -12,9 +12,15 @@
 <meta property="og:image" content="https://ofaceoff.github.io/TelegramMDownloader/assets/capa-en.png">
 <script>
 (() => {
-  let theme = null;
-  try { theme = localStorage.getItem("tmdl-theme"); } catch {}
-  document.documentElement.dataset.theme = theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+  const asked = new URLSearchParams(location.search).get("lang");
+  const known = (code) => code === "pt" || code === "en";
+  if (known(asked)) { try { localStorage.setItem("tmdl-language", asked); } catch {} }
+  const preferred = [...(navigator.languages || []), navigator.language].filter(Boolean).map((code) => code.slice(0, 2).toLowerCase());
+  const detected = preferred.find(known) || (preferred.length ? "en" : "pt");
+  const wanted = [asked, read("tmdl-language"), detected].find(known);
+  if (wanted === "pt") location.replace("../index.html" + location.hash);
+  document.documentElement.dataset.theme = read("tmdl-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 })();
 </script>
 <link rel="alternate" hreflang="pt-BR" href="https://ofaceoff.github.io/TelegramMDownloader/">
@@ -44,7 +50,7 @@
     </button>
     <div class="lang" role="group" data-t-label="siteLanguage" aria-label="Site language">
       <a data-lang="pt" hreflang="pt-BR" href="../index.html?lang=pt">PT</a>
-      <a data-lang="en" hreflang="en" href="index.html" aria-current="page">EN</a>
+      <a data-lang="en" hreflang="en" href="index.html?lang=en" aria-current="page">EN</a>
     </div>
   </div>
 </header>
@@ -276,7 +282,6 @@
   <p class="giant" aria-hidden="true">TelegramMDownloader</p>
   <div class="footer-row">
     <p>Made by Face Off. Code on <a href="https://github.com/OFaceOff/TelegramMDownloader" rel="noopener">GitHub</a>.</p>
-    <p>Based on <a href="https://github.com/Neet-Nestor/Telegram-Media-Downloader" rel="noopener">Telegram Media Downloader</a> by Nestor Qin, published under GPLv3.</p>
     <p>Independent project, not affiliated with Telegram. Only download what you have the right to keep.</p>
   </div>
 </footer>

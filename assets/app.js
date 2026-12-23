@@ -760,12 +760,31 @@
     renderPanel();
     setStep(coachStep);
   };
+  const places = () => $$(".stage > section, main > section, main .story-step, footer");
   $$("[data-lang]").forEach((link) => {
-    link.addEventListener("click", () => {
+    link.addEventListener("click", (event) => {
       memory.set("tmdl-language", link.dataset.lang);
-      link.hash = location.hash;
+      if (link.hasAttribute("aria-current")) return event.preventDefault();
+      const boxes = places().map((element) => element.getBoundingClientRect());
+      const index = scrollY > 40 ? boxes.findLastIndex((box) => box.height && box.top <= 80) : -1;
+      try {
+        if (index < 0) sessionStorage.removeItem("tmdl-place");
+        else sessionStorage.setItem("tmdl-place", JSON.stringify([index, (80 - boxes[index].top) / boxes[index].height]));
+      } catch {}
     });
   });
+  const restorePlace = () => {
+    let saved = null;
+    try {
+      saved = JSON.parse(sessionStorage.getItem("tmdl-place"));
+      sessionStorage.removeItem("tmdl-place");
+    } catch {}
+    const element = saved && places()[saved[0]];
+    if (!element) return;
+    const box = element.getBoundingClientRect();
+    scrollTo({ top: scrollY + box.top - 80 + saved[1] * box.height, behavior: "instant" });
+  };
+  document.fonts.ready.then(() => requestAnimationFrame(restorePlace));
 
   const root = document.documentElement;
   const themeButton = $("#theme");

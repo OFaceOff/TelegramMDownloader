@@ -14,9 +14,12 @@
 (() => {
   const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   const asked = new URLSearchParams(location.search).get("lang");
-  if (asked === "pt") { try { localStorage.setItem("tmdl-language", "pt"); } catch {} }
-  const saved = asked || read("tmdl-language");
-  if (saved ? saved === "en" : !(navigator.language || "pt").toLowerCase().startsWith("pt")) location.replace("en/index.html" + location.hash);
+  const known = (code) => code === "pt" || code === "en";
+  if (known(asked)) { try { localStorage.setItem("tmdl-language", asked); } catch {} }
+  const preferred = [...(navigator.languages || []), navigator.language].filter(Boolean).map((code) => code.slice(0, 2).toLowerCase());
+  const detected = preferred.find(known) || (preferred.length ? "en" : "pt");
+  const wanted = [asked, read("tmdl-language"), detected].find(known);
+  if (wanted === "en") location.replace("en/index.html" + location.hash);
   document.documentElement.dataset.theme = read("tmdl-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 })();
 </script>
@@ -47,7 +50,7 @@
     </button>
     <div class="lang" role="group" data-t-label="siteLanguage" aria-label="Idioma do site">
       <a data-lang="pt" hreflang="pt-BR" href="index.html?lang=pt" aria-current="page">PT</a>
-      <a data-lang="en" hreflang="en" href="en/index.html">EN</a>
+      <a data-lang="en" hreflang="en" href="en/index.html?lang=en">EN</a>
     </div>
   </div>
 </header>
@@ -279,7 +282,6 @@
   <p class="giant" aria-hidden="true">TelegramMDownloader</p>
   <div class="footer-row">
     <p data-t="madeBy">Feito por Face Off. Código no <a href="https://github.com/OFaceOff/TelegramMDownloader" rel="noopener">GitHub</a>.</p>
-    <p data-t="credit">Baseado no <a href="https://github.com/Neet-Nestor/Telegram-Media-Downloader" rel="noopener">Telegram Media Downloader</a>, de Nestor Qin, publicado sob GPLv3.</p>
     <p data-t="disclaimer">Projeto independente, sem ligação com o Telegram. Baixe apenas o que você tem direito de guardar.</p>
   </div>
 </footer>
