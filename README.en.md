@@ -37,7 +37,7 @@ Prefer to paste it by hand? Copy the contents of [`telegrammdownloader.user.js`]
 
 ## How to use it
 
-1. Open a photo or a video and click download. Voice messages have the button on the player bar, at the top of the chat.
+1. Open a photo or a video and click download. For voice messages, play the message and use the button that shows up on the player bar, at the top of the chat; the file is saved as `voice_date_time.ogg`.
 2. On the first download, choose the folder. Create one just for this, such as `Downloads\Telegram`, because browsers usually refuse the whole Downloads folder. If it asks about permission, choose to allow on every visit.
 3. Click a completed item to view or play it.
 4. Use the small folder button to reach the file, the X to remove the item from the list and the broom to clear what has finished.
@@ -60,7 +60,7 @@ The script has no server, account or analytics. The requests it makes are there 
 
 **Does it work in the Telegram app?** No, only in Telegram Web, versions K and A.
 
-**A video opened a quality menu.** Videos with several qualities still use Telegram's own menu and do not show up in the panel.
+**A video opened a quality menu.** With some videos that come in several qualities, the download button opens Telegram's own menu. Telegram handles that download, so it does not show up in the panel or go to the folder you chose.
 
 **I reloaded the page and the list is gone.** The list lasts only while the tab is open. The files stay in the folder.
 

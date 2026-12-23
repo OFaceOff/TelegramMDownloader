@@ -37,7 +37,7 @@ Prefere colar à mão? Copie o conteúdo de [`telegrammdownloader.user.js`](tele
 
 ## Como usar
 
-1. Abra uma foto ou um vídeo e clique em baixar. Mensagens de voz têm o botão na barra do player, no topo da conversa.
+1. Abra uma foto ou um vídeo e clique em baixar. Em mensagens de voz, reproduza a mensagem e use o botão que aparece na barra do player, no topo da conversa; o arquivo sai como `voz_data_hora.ogg`.
 2. No primeiro download, escolha a pasta. Crie uma só para isso, como `Downloads\Telegram`, porque o navegador costuma recusar a pasta Downloads inteira. Se ele perguntar sobre a permissão, escolha permitir em todas as visitas.
 3. Clique no item concluído para ver ou reproduzir.
 4. Use a pastinha para chegar ao arquivo, o X para tirar o item da lista e a vassoura para limpar o que já terminou.
@@ -60,7 +60,7 @@ O script não tem servidor, conta nem estatísticas. As requisições que ele fa
 
 **Funciona no aplicativo do Telegram?** Não, só no Telegram Web, nas versões K e A.
 
-**Um vídeo abriu um menu de qualidade.** Vídeos com várias qualidades continuam usando o menu do próprio Telegram e não aparecem no painel.
+**Um vídeo abriu um menu de qualidade.** Em alguns vídeos com várias qualidades, o botão de baixar abre o menu do próprio Telegram. Quem faz esse download é o Telegram, então ele não aparece no painel nem vai para a pasta escolhida.
 
 **Recarreguei a página e a lista sumiu.** A lista vale só enquanto a aba está aberta. Os arquivos continuam na pasta.
 
