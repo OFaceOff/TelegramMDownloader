@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TelegramMDownloader
 // @namespace    https://github.com/OFaceOff/TelegramMDownloader
-// @version      2.0.3
+// @version      2.0.4
 // @description  Baixe imagens, GIFs, vídeos e mensagens de voz no Telegram Web
 // @description:pt-BR  Baixe imagens, GIFs, vídeos e mensagens de voz no Telegram Web
 // @description:en  Download images, GIFs, videos and voice messages on Telegram Web
@@ -10,7 +10,7 @@
 // @match        https://web.telegram.org/*
 // @match        https://webk.telegram.org/*
 // @match        https://webz.telegram.org/*
-// @icon         https://web.telegram.org/k/assets/img/favicon.ico
+// @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjNjNkOGZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTY2OGUzIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiByeD0iMTkiIGZpbGw9InVybCgjZykiIHN0cm9rZT0iI2M3ZWNmZiIgc3Ryb2tlLW9wYWNpdHk9Ii43NSIgc3Ryb2tlLXdpZHRoPSIzIi8+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMyIDEzdjIzTTIxLjUgMjYuNSAzMiAzN2wxMC41LTEwLjUiLz48cGF0aCBkPSJNMTQgNDlxNC41LTUgOSAwdDkgMCA5IDAgOSAwIi8+PC9nPjwvc3ZnPg==
 // @updateURL    https://raw.githubusercontent.com/OFaceOff/TelegramMDownloader/main/telegrammdownloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/OFaceOff/TelegramMDownloader/main/telegrammdownloader.user.js
 // ==/UserScript==
