@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TelegramMDownloader
 // @namespace    https://github.com/OFaceOff/TelegramMDownloader
-// @version      2.0.6
+// @version      2.0.7
 // @description  Baixe imagens, GIFs, vídeos e mensagens de voz no Telegram Web
 // @description:pt-BR  Baixe imagens, GIFs, vídeos e mensagens de voz no Telegram Web
 // @description:en  Download images, GIFs, videos and voice messages on Telegram Web
@@ -11,6 +11,13 @@
 // @match        https://webk.telegram.org/*
 // @match        https://webz.telegram.org/*
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjNjNkOGZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTY2OGUzIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiByeD0iMTkiIGZpbGw9InVybCgjZykiIHN0cm9rZT0iI2M3ZWNmZiIgc3Ryb2tlLW9wYWNpdHk9Ii43NSIgc3Ryb2tlLXdpZHRoPSIzIi8+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMyIDEzdjIzTTIxLjUgMjYuNSAzMiAzN2wxMC41LTEwLjUiLz48cGF0aCBkPSJNMTQgNDlxNC41LTUgOSAwdDkgMCA5IDAgOSAwIi8+PC9nPjwvc3ZnPg==
+// @grant        unsafeWindow
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_addValueChangeListener
+// @grant        GM_registerMenuCommand
+// @grant        GM_unregisterMenuCommand
+// @sandbox      raw
 // @updateURL    https://raw.githubusercontent.com/OFaceOff/TelegramMDownloader/main/telegrammdownloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/OFaceOff/TelegramMDownloader/main/telegrammdownloader.user.js
 // ==/UserScript==
@@ -26,7 +33,11 @@
       dismiss: "Remover download", progress: "Progresso do download", cancel: "Cancelar", retry: "Tentar de novo",
       language: "Idioma", automatic: "Auto", progressOf: "{done} de {total}", photoName: "foto", voiceName: "voz",
       settings: "Ajustes", clearDone: "Limpar da lista o que já foi baixado", openFile: "Abrir {name}",
-      clickToOpen: "Clique para abrir", showFolder: "Abrir a pasta", close: "Fechar",
+      clickToOpen: "Clique para abrir", showFolder: "Mostrar na pasta", close: "Fechar",
+      keepPanel: "Manter painel aberto", keepPanelMenuOn: "Painel sempre aberto: ligado",
+      keepPanelMenuOff: "Painel sempre aberto: desligado", emptyList: "Nenhum download na lista",
+      revealShortcut: "Aperte Ctrl+J para ver o arquivo na pasta", revealFolder: "Está na pasta “{name}”",
+      revealFailed: "Não abriu. Aperte Ctrl+J para ver o arquivo",
       folderNone: "Salvando em Downloads", folderPick: "Escolher pasta", folderChange: "Trocar",
       folderReset: "Usar Downloads", folderSkipped: "Sem acesso à pasta: foi para Downloads", missingFile: "Arquivo não encontrado. Foi movido ou apagado?",
       missingFolder: "A pasta escolhida não existe mais. Tente de novo para baixar em Downloads.",
@@ -51,7 +62,11 @@
       dismiss: "Dismiss download", progress: "Download progress", cancel: "Cancel", retry: "Retry",
       language: "Language", automatic: "Auto", progressOf: "{done} of {total}", photoName: "photo", voiceName: "voice",
       settings: "Settings", clearDone: "Clear finished downloads from the list", openFile: "Open {name}",
-      clickToOpen: "Click to open", showFolder: "Open folder", close: "Close",
+      clickToOpen: "Click to open", showFolder: "Show in folder", close: "Close",
+      keepPanel: "Keep panel open", keepPanelMenuOn: "Always-open panel: on",
+      keepPanelMenuOff: "Always-open panel: off", emptyList: "No downloads in the list",
+      revealShortcut: "Press Ctrl+J to see the file in its folder", revealFolder: "It is in the “{name}” folder",
+      revealFailed: "It did not open. Press Ctrl+J to see the file",
       folderNone: "Saving to Downloads", folderPick: "Choose folder", folderChange: "Change",
       folderReset: "Use Downloads", folderSkipped: "No folder access: sent to Downloads", missingFile: "File not found. Was it moved or deleted?",
       missingFolder: "The chosen folder no longer exists. Retry to download to Downloads.",
@@ -85,6 +100,16 @@
     }
   };
   let languagePreference = readLanguagePreference();
+  const KEEP_PANEL_STORAGE_KEY = "telegrammdownloader-keep-panel";
+  const readKeepPanel = () => {
+    try {
+      if (typeof GM_getValue === "function") return GM_getValue(KEEP_PANEL_STORAGE_KEY, false) === true;
+      return localStorage.getItem(KEEP_PANEL_STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  };
+  let keepPanel = readKeepPanel();
   const resolveLanguage = () => languagePreference !== "auto" ? languagePreference :
     (navigator.languages || [navigator.language]).map(matchLanguage).find(Boolean) || "en";
   let uiLanguage = resolveLanguage();
@@ -333,12 +358,13 @@
     anchor.click();
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return url;
   };
 
   const pageWindow = typeof unsafeWindow === "undefined" ? window : unsafeWindow;
   const isTopPage = () => pageWindow.self === pageWindow.top;
   const canUseFolder = () => typeof pageWindow.showDirectoryPicker === "function" && isTopPage();
-  const canRevealFile = () => typeof pageWindow.showOpenFilePicker === "function" && isTopPage();
+  const hasFolderHelper = () => document.documentElement.getAttribute("data-tmd-folder-helper") === "1";
   let saveFolder = null;
   let folderRequest = null;
   let fileQueue = Promise.resolve();
@@ -445,10 +471,16 @@
   const updateTaskPanel = () => {
     const panel = document.getElementById("tmd-panel");
     if (!panel) return;
-    panel.hidden = !panel.querySelector(".tmd-row");
+    const hasRows = Boolean(panel.querySelector(".tmd-row"));
     const hasTasks = Boolean(panel.querySelector(".tmd-task"));
-    panel.classList.toggle("tmd-closing", !panel.hidden && !hasTasks);
-    if (!hasTasks) setSettingsOpen(false);
+    const settingsOpen = panel.querySelector(".tmd-settings").classList.contains("tmd-open");
+    const pinned = keepPanel && isTopPage();
+    panel.hidden = !hasRows && !pinned && !settingsOpen;
+    panel.classList.toggle("tmd-pinned", pinned);
+    panel.classList.toggle("tmd-closing", !panel.hidden && !hasTasks && !pinned && !settingsOpen);
+    const empty = panel.querySelector(".tmd-empty");
+    empty.hidden = hasRows;
+    empty.textContent = t("emptyList");
     panel.querySelector(".tmd-title").textContent = t("downloads");
     panel.querySelector(".tmd-clear").hidden = ![...downloadTasks.values()].some((task) => task.finished);
     const badge = panel.querySelector(".tmd-badge");
@@ -467,6 +499,8 @@
         updateTaskPanel();
       }, 220);
     }
+    const panel = document.getElementById("tmd-panel");
+    if (!keepPanel && !panel.querySelector(".tmd-task")) setSettingsOpen(false);
     updateTaskPanel();
   };
   const showTask = (task) => {
@@ -538,12 +572,12 @@
     row.dataset.kind = task.kind;
     row.tabIndex = openable ? 0 : -1;
     const reveal = row.querySelector(".tmd-reveal");
-    reveal.hidden = !saved || !canRevealFile();
+    reveal.hidden = !saved;
     reveal.title = t("showFolder");
     reveal.setAttribute("aria-label", t("showFolder"));
     let text = label;
     if (task.notice) {
-      text = t(task.notice);
+      text = t(task.notice, task.noticeParams);
     } else if (task.error) {
       text = formatDownloadError(task.error);
     } else if (task.state === "downloading" && task.received) {
@@ -658,7 +692,7 @@
       if (writable) await writable.close();
       else {
         const blob = new Blob(parts, { type: mime });
-        saveMediaBlob(blob, task.fileName);
+        task.downloadUrl = saveMediaBlob(blob, task.fileName);
         keepForPreview(task, blob);
       }
       finishTask(task, writable ? "completed" : "handedOff");
@@ -1194,8 +1228,10 @@
       <div id="tmd-settings" class="tmd-settings" inert><div class="tmd-clip">
         <div class="tmd-segments" role="group"></div>
         <div class="tmd-folder">${icon("folder")}<span class="tmd-folder-name"></span><button type="button" class="tmd-folder-reset" hidden></button><button type="button" class="tmd-folder-pick"></button></div>
+        <div class="tmd-option"><span class="tmd-option-name" id="tmd-keep-name"></span><button type="button" class="tmd-switch" role="switch" aria-checked="false" aria-labelledby="tmd-keep-name"></button></div>
       </div></div>
       <div class="tmd-list"></div>
+      <p class="tmd-empty" hidden></p>
     </div></div>`;
   const segments = panel.querySelector(".tmd-segments");
   const settings = panel.querySelector("#tmd-settings");
@@ -1226,6 +1262,40 @@
     forgetFolder();
     panel.querySelector(".tmd-folder-pick").focus({ preventScroll: true });
   };
+  const keepSwitch = panel.querySelector(".tmd-switch");
+  let menuCommand = null;
+  const refreshKeepPanel = () => {
+    panel.querySelector(".tmd-option-name").textContent = t("keepPanel");
+    keepSwitch.setAttribute("aria-checked", String(keepPanel));
+    if (typeof GM_registerMenuCommand !== "function" || !isTopPage()) return;
+    if (menuCommand !== null && typeof GM_unregisterMenuCommand === "function") GM_unregisterMenuCommand(menuCommand);
+    menuCommand = GM_registerMenuCommand(t(keepPanel ? "keepPanelMenuOn" : "keepPanelMenuOff"), () => setKeepPanel(!keepPanel));
+  };
+  const applyKeepPanel = (value) => {
+    keepPanel = value;
+    refreshKeepPanel();
+    if (keepPanel) setCollapsed(false);
+    updateTaskPanel();
+  };
+  const setKeepPanel = (value) => {
+    try {
+      if (typeof GM_setValue === "function") GM_setValue(KEEP_PANEL_STORAGE_KEY, value);
+      else localStorage.setItem(KEEP_PANEL_STORAGE_KEY, value ? "1" : "0");
+    } catch {
+      logger.info("Preferência do painel não foi salva");
+    }
+    applyKeepPanel(value);
+  };
+  keepSwitch.onclick = () => setKeepPanel(!keepPanel);
+  if (typeof GM_addValueChangeListener === "function") {
+    GM_addValueChangeListener(KEEP_PANEL_STORAGE_KEY, (name, previous, value, remote) => {
+      if (remote) applyKeepPanel(value === true);
+    });
+  } else {
+    window.addEventListener("storage", event => {
+      if (event.key === KEEP_PANEL_STORAGE_KEY || event.key === null) applyKeepPanel(readKeepPanel());
+    });
+  }
   let preview = null;
   const closePreview = () => {
     if (!preview) return;
@@ -1291,15 +1361,42 @@
     }
     renderTask(task);
   };
+  const showNotice = (task, key, params) => {
+    task.notice = key;
+    task.noticeParams = params;
+    renderTask(task);
+    clearTimeout(task.noticeTimer);
+    task.noticeTimer = setTimeout(() => {
+      task.notice = "";
+      renderTask(task);
+    }, 8000);
+  };
+  let revealRequests = 0;
+  const askFolderHelper = (url) => new Promise((resolve) => {
+    const requestId = `${Date.now()}-${++revealRequests}`;
+    let timer;
+    const finish = (result) => {
+      clearTimeout(timer);
+      window.removeEventListener("message", listen);
+      resolve(result);
+    };
+    const listen = (event) => {
+      const data = event.data;
+      if (event.origin !== location.origin || data?.source !== "tmd-helper" || data.requestId !== requestId) return;
+      finish(data);
+    };
+    timer = setTimeout(() => finish({ ok: false }), 3000);
+    window.addEventListener("message", listen);
+    pageWindow.postMessage({ source: "tmd-page", type: "reveal", requestId, url }, location.origin);
+  });
   const revealFile = async (task) => {
-    try {
-      const [picked] = await pageWindow.showOpenFilePicker({ startIn: task.file || "downloads" });
-      showPreview(await picked.getFile());
-    } catch (error) {
-      if (error.name !== "AbortError") {
-        task.notice = error.name === "NotFoundError" ? "missingFile" : "noAccess";
-        renderTask(task);
-      }
+    if (task.folder) {
+      showNotice(task, "revealFolder", { name: task.folder.name });
+    } else if (!hasFolderHelper() || !task.downloadUrl) {
+      showNotice(task, "revealShortcut");
+    } else {
+      const result = await askFolderHelper(task.downloadUrl);
+      if (!result.ok) showNotice(task, result.reason === "missing" ? "missingFile" : "revealFailed");
     }
   };
   const setSettingsOpen = (open) => {
@@ -1311,7 +1408,10 @@
       refreshFolderRow();
       setCollapsed(false);
       segments.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
-    } else if (returnFocus && !panel.hidden) settingsToggle.focus();
+    } else {
+      updateTaskPanel();
+      if (returnFocus && !panel.hidden) settingsToggle.focus();
+    }
   };
   settingsToggle.onclick = () => setSettingsOpen(!settings.classList.contains("tmd-open"));
   panel.addEventListener("keydown", event => {
@@ -1337,6 +1437,7 @@
     clearButton.title = t("clearDone");
     clearButton.setAttribute("aria-label", t("clearDone"));
     refreshFolderRow();
+    refreshKeepPanel();
     segments.setAttribute("aria-label", t("language"));
     segments.querySelector('[data-value="auto"]').textContent = t("automatic");
     for (const option of segments.children) {
@@ -1470,6 +1571,14 @@
     #tmd-panel [data-state="failed"] .tmd-meta { color: var(--tmd-danger); }
     #tmd-panel .tmd-dismiss { width: 32px; height: 32px; }
     #tmd-panel .tmd-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #tmd-panel .tmd-option { display: flex; align-items: center; gap: 10px; margin: 0 4px 6px; padding: 7px 8px 7px 12px; border-radius: 19px; background: var(--tmd-hover); }
+    #tmd-panel .tmd-option-name { flex: 1; min-width: 0; font-size: 13px; }
+    #tmd-panel .tmd-switch { position: relative; flex: 0 0 auto; width: 40px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--tmd-muted) 45%, transparent); cursor: pointer; transition: background .2s; }
+    #tmd-panel .tmd-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .2s var(--tmd-ease); }
+    #tmd-panel .tmd-switch[aria-checked="true"] { background: var(--tmd-accent); }
+    #tmd-panel .tmd-switch[aria-checked="true"]::after { transform: translateX(16px); }
+    #tmd-panel .tmd-empty { margin: 0; padding: 10px 12px 14px; text-align: center; color: var(--tmd-muted); font-size: 13px; }
+    #tmd-panel.tmd-pinned { bottom: max(84px, env(safe-area-inset-bottom)); }
     #tmd-panel.tmd-closing { opacity: 0; transform: translateY(12px) scale(.96); pointer-events: none; }
     #tmd-preview { position: fixed; inset: 0; z-index: 2147483647; display: flex; flex-direction: column; background: rgba(0, 0, 0, .92); color: #fff; font: 400 14px/1.35 var(--font-regular, "Roboto", -apple-system, "Segoe UI", system-ui, sans-serif); animation: tmd-fade .2s; }
     #tmd-preview .tmd-preview-bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
