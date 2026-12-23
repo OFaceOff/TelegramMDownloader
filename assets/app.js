@@ -17,7 +17,7 @@
       clickToOpen: "Clique para abrir", showFolder: "Abrir a pasta", folderLabel: "Pasta: {name}", folderNone: "Nenhuma pasta escolhida",
       folderPick: "Escolher", folderChange: "Trocar", choosingFolder: "Escolha a pasta de downloads", preparing: "Preparando",
       completed: "Concluído", handedOff: "Enviado ao navegador", cancelled: "Cancelado", openFile: "Abrir {name}",
-      play: "Reproduzir", pause: "Pausar", photoName: "foto",
+      play: "Reproduzir", pause: "Pausar", photoName: "foto", voiceName: "voz",
       pickerTitle: "Escolha a pasta de downloads", pickerSelect: "Selecionar pasta", pickerCancel: "Cancelar",
       explorerTitle: "Abrir", explorerOpen: "Abrir", explorerEmpty: "Esta pasta está vazia",
       copy: "Copiar", copied: "Copiado", copyFail: "Selecione e copie",
@@ -31,7 +31,7 @@
       clickToOpen: "Click to open", showFolder: "Open folder", folderLabel: "Folder: {name}", folderNone: "No folder chosen",
       folderPick: "Choose", folderChange: "Change", choosingFolder: "Choose the download folder", preparing: "Preparing",
       completed: "Completed", handedOff: "Sent to browser", cancelled: "Cancelled", openFile: "Open {name}",
-      play: "Play", pause: "Pause", photoName: "photo",
+      play: "Play", pause: "Pause", photoName: "photo", voiceName: "voice",
       pickerTitle: "Choose the download folder", pickerSelect: "Select folder", pickerCancel: "Cancel",
       explorerTitle: "Open", explorerOpen: "Open", explorerEmpty: "This folder is empty",
       copy: "Copy", copied: "Copied", copyFail: "Select and copy",
@@ -231,7 +231,7 @@
   const MEDIA = {
     photo: { kind: "image", size: 290816, time: 1300, name: () => `${say("photoName")}_${stamp()}.jpg` },
     video: { kind: "video", size: 3250586, time: 2400, name: () => (language === "en" ? "river-this-morning.mp4" : "rio-hoje-cedo.mp4") },
-    voice: { kind: "audio", size: 49152, time: 900, name: () => (language === "en" ? "birdsong.ogg" : "audio-passaros.ogg") },
+    voice: { kind: "audio", size: 49152, time: 900, name: () => `${say("voiceName")}_${stamp()}.ogg` },
   };
   const bytes = (value) => {
     const unit = value >= 1048576 ? "MB" : "KB";
