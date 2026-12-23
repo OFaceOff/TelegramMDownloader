@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "TelegramMDownloader: mostrar na pasta",
+  "version": "1.0.0",
+  "description": "Abre a pasta do arquivo baixado pelo TelegramMDownloader. Show in folder for files downloaded by TelegramMDownloader.",
+  "permissions": ["downloads"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://web.telegram.org/*", "https://webk.telegram.org/*", "https://webz.telegram.org/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" }
+}
